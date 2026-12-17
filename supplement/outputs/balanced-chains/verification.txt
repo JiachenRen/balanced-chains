@@ -1,0 +1,2001 @@
+Lean (version 4.12.0, x86_64-w64-windows-gnu, commit dc2533473114, Release)
+Compiled ChainHistogram
+Compiled ChainSchedules
+Compiled ChainWords
+Compiled ChainCopies
+Compiled ChainSwaps
+Compiled ChainCut
+Compiled ChainTransfer
+Compiled ChainCover
+Compiled ChainSides
+Compiled ChainMean
+Compiled ChainDraw
+Compiled ChainGaps
+Compiled ChainScale
+Compiled ChainGrid
+Compiled ChainLayout
+Compiled ChainScan
+Compiled ChainAssembly
+Compiled ChainFinal
+def ChainHistogram.word : {q t : ℕ} → Sym (Fin q) t → Fin t → Fin q :=
+fun {q t} r i => (Multiset.sort (fun x1 x2 => x1 ≤ x2) ↑r).get ⟨↑i, ⋯⟩
+def ChainHistogram.paint.{u_1} : {q t : ℕ} → {A : Type u_1} → (A → Fin t ⊕ Fin q) → Sym (Fin q) t → A → Fin q :=
+fun {q t} {A} o r a => Sum.elim (ChainHistogram.word r) id (o a)
+def ChainHistogram.hist.{u_1} : {q t : ℕ} →
+  {A : Type u_1} → [inst : Fintype A] → (A → Fin t ⊕ Fin q) → Sym (Fin q) t → Multiset (Fin q) :=
+fun {q t} {A} [Fintype A] o r => Multiset.map (ChainHistogram.paint o r) Finset.univ.val
+def ChainHistogram.marked.{u_1} : {q t : ℕ} →
+  {A : Type u_1} → [inst : Fintype A] → (A → Fin t ⊕ Fin q) → Sym (Fin q) t → Fin q → Finset A :=
+fun {q t} {A} [Fintype A] o r c => Finset.filter (fun a => ChainHistogram.paint o r a ≤ c) Finset.univ
+def ChainHistogram.ways : {q : ℕ} → List (Fin q) → Fin q → ℕ :=
+fun {q} l c => 1 + (Finset.filter (fun i => l.get i = c) Finset.univ).card
+def ChainHistogram.mass : {q : ℕ} → List (Fin q) → ℕ :=
+fun {q} l => ∏ c : Fin q, (List.count c l).factorial
+def ChainHistogram.good : {q : ℕ} → List (Fin q) → List (Fin q) → ℕ :=
+fun {q} seed x =>
+  List.brecOn x fun x f =>
+    (match (motive := (x : List (Fin q)) → List.below x → ℕ) x with
+      | [] => fun x => 1
+      | a :: rest => fun x => ChainHistogram.ways (rest ++ seed) a * x.1)
+      f
+def ChainHistogram.tapes : ℕ → ℕ → ℕ :=
+fun q x =>
+  Nat.brecOn x fun x f =>
+    (match (motive := (x : ℕ) → Nat.below x → ℕ) x with
+      | 0 => fun x => 1
+      | n.succ => fun x => (q + 1 + n) * x.1)
+      f
+structure ChainSchedules.Law : {D S : Type} → (D → Equiv.Perm S) → (D → Equiv.Perm S) → Type 1
+number of parameters: 4
+constructor:
+ChainSchedules.Law.mk : {D S : Type} →
+  {a c : D → Equiv.Perm S} →
+    (Blocks Rest : Type) →
+      (action : Blocks ↪ Equiv.Perm S) →
+        (split : D ≃ Blocks × Rest) → (∀ (d : D), action (split d).1 = (a d)⁻¹ * c d) → ChainSchedules.Law a c
+fields:
+Blocks : Type
+Rest : Type
+action : self.Blocks ↪ Equiv.Perm S
+split : D ≃ self.Blocks × self.Rest
+spec : ∀ (d : D), self.action (self.split d).1 = (a d)⁻¹ * c d
+def ChainSchedules.terminal : (S : Type) → ChainSchedules.Law Prod.fst Prod.snd :=
+fun S =>
+  { Blocks := Equiv.Perm S, Rest := Equiv.Perm S, action := Function.Embedding.refl (Equiv.Perm S),
+    split :=
+      (Equiv.prodComm (Equiv.Perm S) (Equiv.Perm S)).trans (Equiv.prodCongrLeft fun p => ChainSchedules.change p 1),
+    spec := ⋯ }
+def ChainSchedules.join : {D E S T : Type} → (D → Equiv.Perm S) → (E → Equiv.Perm T) → D × E → Equiv.Perm (S ⊕ T) :=
+fun {D E S T} a c d => Equiv.sumCongr (a d.1) (c d.2)
+def ChainSchedules.independent : {D E S T : Type} →
+  {a c : D → Equiv.Perm S} →
+    {f g : E → Equiv.Perm T} →
+      ChainSchedules.Law a c →
+        ChainSchedules.Law f g → ChainSchedules.Law (ChainSchedules.join a f) (ChainSchedules.join c g) :=
+fun {D E S T} {a c} {f g} l r =>
+  { Blocks := l.Blocks × r.Blocks, Rest := l.Rest × r.Rest,
+    action := { toFun := fun x => Equiv.sumCongr (l.action x.1) (r.action x.2), inj' := ⋯ },
+    split := (l.split.prodCongr r.split).trans (Equiv.prodProdProdComm l.Blocks l.Rest r.Blocks r.Rest), spec := ⋯ }
+@[reducible] def ChainSchedules.Store : ℕ → Type → Type → Type :=
+fun b S D => (Fin b → Equiv.Perm S) × (Fin b → D)
+def ChainSchedules.read : {D S : Type} →
+  {b : ℕ} → Fin b → (D → Equiv.Perm S) → ChainSchedules.Store b S D → Equiv.Perm S :=
+fun {D S} {b} i a d => d.1 i * a (d.2 i)
+def ChainSchedules.different : {D S : Type} →
+  {b : ℕ} →
+    (i j : Fin b) →
+      i ≠ j → (a c : D → Equiv.Perm S) → ChainSchedules.Law (ChainSchedules.read i a) (ChainSchedules.read j c) :=
+fun {D S} {b} i j h a c =>
+  { Blocks := Equiv.Perm S, Rest := ({ k // k ≠ j } → Equiv.Perm S) × (Fin b → D),
+    action := Function.Embedding.refl (Equiv.Perm S),
+    split :=
+      (((Equiv.funSplitAt j (Equiv.Perm S)).prodCongr (Equiv.refl (Fin b → D))).trans
+            (Equiv.prodAssoc (Equiv.Perm S) ({ j_1 // j_1 ≠ j } → Equiv.Perm S) (Fin b → D))).trans
+        (Equiv.prodCongrLeft fun d => ChainSchedules.change (d.1 ⟨i, h⟩ * a (d.2 i)) (c (d.2 j))),
+    spec := ⋯ }
+def ChainSchedules.common : {D S : Type} →
+  {b : ℕ} →
+    (i : Fin b) →
+      {a c : D → Equiv.Perm S} →
+        ChainSchedules.Law a c → ChainSchedules.Law (ChainSchedules.read i a) (ChainSchedules.read i c) :=
+fun {D S} {b} i {a c} l =>
+  { Blocks := l.Blocks, Rest := l.Rest × ({ k // k ≠ i } → D) × (Fin b → Equiv.Perm S), action := l.action,
+    split :=
+      (Equiv.prodComm (Fin b → Equiv.Perm S) (Fin b → D)).trans
+        ((((Equiv.funSplitAt i D).trans (l.split.prodCongr (Equiv.refl ({ j // j ≠ i } → D)))).prodCongr
+              (Equiv.refl (Fin b → Equiv.Perm S))).trans
+          ((Equiv.prodAssoc (l.Blocks × l.Rest) ({ j // j ≠ i } → D) (Fin b → Equiv.Perm S)).trans
+            (Equiv.prodAssoc l.Blocks l.Rest (({ j // j ≠ i } → D) × (Fin b → Equiv.Perm S))))),
+    spec := ⋯ }
+def ChainSchedules.Slot : ChainSchedules.Tree → Type :=
+fun x =>
+  ChainSchedules.Tree.brecOn x fun x f =>
+    (match (motive := (x : ChainSchedules.Tree) → ChainSchedules.Tree.below x → Type) x with
+      | ChainSchedules.Tree.tip n => fun x => Fin n
+      | l.fork r => fun x => x.1.1 ⊕ x.2.1)
+      f
+def ChainSchedules.Tape : ℕ → ChainSchedules.Tree → Type :=
+fun b x =>
+  ChainSchedules.Tree.brecOn x fun x f =>
+    (match (motive := (x : ChainSchedules.Tree) → ChainSchedules.Tree.below x → Type) x with
+      | ChainSchedules.Tree.tip n => fun x => Equiv.Perm (Fin n) × Equiv.Perm (Fin n)
+      | l.fork r => fun x => ChainSchedules.Store b (ChainSchedules.Slot l ⊕ ChainSchedules.Slot r) (x.1.1 × x.2.1))
+      f
+def ChainSchedules.Plan : ℕ → ChainSchedules.Tree → Type :=
+fun b x =>
+  ChainSchedules.Tree.brecOn x fun x f =>
+    (match (motive := (x : ChainSchedules.Tree) → ChainSchedules.Tree.below x → Type) x with
+      | ChainSchedules.Tree.tip n => fun x => Unit
+      | l.fork r => fun x => Fin b × x.1.1 × x.2.1)
+      f
+def ChainSchedules.order : {b : ℕ} →
+  Bool →
+    (t : ChainSchedules.Tree) →
+      ChainSchedules.Plan b t → ChainSchedules.Tape b t → Equiv.Perm (ChainSchedules.Slot t) :=
+fun {b} side x x_1 =>
+  ChainSchedules.Tree.brecOn (motive := fun x =>
+    ChainSchedules.Plan b x → ChainSchedules.Tape b x → Equiv.Perm (ChainSchedules.Slot x)) x
+    (fun x f x_2 =>
+      (match (motive :=
+          (x : ChainSchedules.Tree) →
+            ChainSchedules.Plan b x →
+              ChainSchedules.Tree.below (motive := fun x =>
+                  ChainSchedules.Plan b x → ChainSchedules.Tape b x → Equiv.Perm (ChainSchedules.Slot x)) x →
+                ChainSchedules.Tape b x → Equiv.Perm (ChainSchedules.Slot x))
+          x, x_2 with
+        | ChainSchedules.Tree.tip n, x => fun x => if side = true then Prod.snd else Prod.fst
+        | l.fork r, p => fun x => ChainSchedules.read p.1 (ChainSchedules.join (x.1.1 p.2.1) (x.2.1 p.2.2)))
+        f)
+    x_1
+def ChainSchedules.schedule : {b : ℕ} →
+  (t : ChainSchedules.Tree) →
+    (p q : ChainSchedules.Plan b t) →
+      ChainSchedules.Law (ChainSchedules.order false t p) (ChainSchedules.order true t q) :=
+fun {b} x x_1 x_2 =>
+  ChainSchedules.Tree.brecOn (motive := fun x =>
+    (x_3 x_4 : ChainSchedules.Plan b x) →
+      ChainSchedules.Law (ChainSchedules.order false x x_3) (ChainSchedules.order true x x_4))
+    x
+    (fun x f x_3 x_4 =>
+      (match (motive :=
+          (x : ChainSchedules.Tree) →
+            (x_5 x_6 : ChainSchedules.Plan b x) →
+              ChainSchedules.Tree.below (motive := fun x =>
+                  (x_7 x_8 : ChainSchedules.Plan b x) →
+                    ChainSchedules.Law (ChainSchedules.order false x x_7) (ChainSchedules.order true x x_8))
+                  x →
+                ChainSchedules.Law (ChainSchedules.order false x x_5) (ChainSchedules.order true x x_6))
+          x, x_3, x_4 with
+        | ChainSchedules.Tree.tip n, x, x_5 => fun x => ChainSchedules.terminal (Fin n)
+        | l.fork r, p, q => fun x =>
+          if h : p.1 = q.1 then
+            let law := ChainSchedules.independent (x.1.1 p.2.1 q.2.1) (x.2.1 p.2.2 q.2.2);
+            let_fun this := ⋯.mpr (ChainSchedules.common q.1 law);
+            this
+          else
+            ChainSchedules.different p.1 q.1 h
+              (ChainSchedules.join (ChainSchedules.order false l p.2.1) (ChainSchedules.order false r p.2.2))
+              (ChainSchedules.join (ChainSchedules.order true l q.2.1) (ChainSchedules.order true r q.2.2)))
+        f)
+    x_1 x_2
+def ChainSchedules.volume : {b : ℕ} →
+  (t : ChainSchedules.Tree) → ChainSchedules.Plan b t → ChainSchedules.Plan b t → ℕ :=
+fun {b} x x_1 x_2 =>
+  ChainSchedules.Tree.brecOn (motive := fun x => ChainSchedules.Plan b x → ChainSchedules.Plan b x → ℕ) x
+    (fun x f x_3 x_4 =>
+      (match (motive :=
+          (x : ChainSchedules.Tree) →
+            ChainSchedules.Plan b x →
+              ChainSchedules.Plan b x →
+                ChainSchedules.Tree.below (motive := fun x => ChainSchedules.Plan b x → ChainSchedules.Plan b x → ℕ) x →
+                  ℕ)
+          x, x_3, x_4 with
+        | ChainSchedules.Tree.tip n, x, x_5 => fun x => n.factorial
+        | l.fork r, p, q => fun x =>
+          if p.1 = q.1 then x.1.1 p.2.1 q.2.1 * x.2.1 p.2.2 q.2.2
+          else (Nat.card (ChainSchedules.Slot l ⊕ ChainSchedules.Slot r)).factorial)
+        f)
+    x_1 x_2
+def ChainSchedules.Within : {b : ℕ} →
+  (t : ChainSchedules.Tree) →
+    ChainSchedules.Plan b t → ChainSchedules.Plan b t → Equiv.Perm (ChainSchedules.Slot t) → Prop :=
+fun {b} x x_1 x_2 x_3 =>
+  ChainSchedules.Tree.brecOn (motive := fun x =>
+    ChainSchedules.Plan b x → ChainSchedules.Plan b x → Equiv.Perm (ChainSchedules.Slot x) → Prop) x
+    (fun x f x_4 x_5 x_6 =>
+      (match (motive :=
+          (x : ChainSchedules.Tree) →
+            ChainSchedules.Plan b x →
+              ChainSchedules.Plan b x →
+                Equiv.Perm (ChainSchedules.Slot x) →
+                  ChainSchedules.Tree.below (motive := fun x =>
+                      ChainSchedules.Plan b x → ChainSchedules.Plan b x → Equiv.Perm (ChainSchedules.Slot x) → Prop) x →
+                    Prop)
+          x, x_4, x_5, x_6 with
+        | ChainSchedules.Tree.tip n, x, x_7, x_8 => fun x => True
+        | l.fork r, p, q, z => fun x =>
+          if p.1 = q.1 then ∃ x_7 y, x.1.1 p.2.1 q.2.1 x_7 ∧ x.2.1 p.2.2 q.2.2 y ∧ Equiv.sumCongr x_7 y = z else True)
+        f)
+    x_1 x_2 x_3
+def ChainSchedules.cuts : {b : ℕ} →
+  (t : ChainSchedules.Tree) → ChainSchedules.Plan b t → ChainSchedules.Plan b t → ChainSchedules.Cuts :=
+fun {b} x x_1 x_2 =>
+  ChainSchedules.Tree.brecOn (motive := fun x =>
+    ChainSchedules.Plan b x → ChainSchedules.Plan b x → ChainSchedules.Cuts) x
+    (fun x f x_3 x_4 =>
+      (match (motive :=
+          (x : ChainSchedules.Tree) →
+            ChainSchedules.Plan b x →
+              ChainSchedules.Plan b x →
+                ChainSchedules.Tree.below (motive := fun x =>
+                    ChainSchedules.Plan b x → ChainSchedules.Plan b x → ChainSchedules.Cuts) x →
+                  ChainSchedules.Cuts)
+          x, x_3, x_4 with
+        | ChainSchedules.Tree.tip n, x, x_5 => fun x => ChainSchedules.Cuts.stop
+        | l.fork r, p, q => fun x =>
+          if p.1 = q.1 then (x.1.1 p.2.1 q.2.1).pair (x.2.1 p.2.2 q.2.2) else ChainSchedules.Cuts.stop)
+        f)
+    x_1 x_2
+def ChainWords.Match : {A B C : Type} → (A → C) → (B → C) → Type :=
+fun {A B C} f g => { p // ∀ (a : A), g (p a) = f a }
+def ChainWords.byColor : {A B C : Type} →
+  (f : A → C) → (g : B → C) → ChainWords.Match f g ≃ ((c : C) → { a // f a = c } ≃ { b // g b = c }) :=
+fun {A B C} f g =>
+  { toFun := fun p c => (↑p).subtypeEquiv ⋯, invFun := fun e => ⟨Equiv.ofFiberEquiv e, ⋯⟩, left_inv := ⋯,
+    right_inv := ⋯ }
+def ChainWords.size : {A C : Type} → (A → C) → C → ℕ :=
+fun {A C} f c => Nat.card { a // f a = c }
+def ChainWords.hist : {q : ℕ} → ChainWords.Word q → Fin q → ℕ :=
+fun {q} w c => List.count c w
+def ChainWords.waysToMatch : {q : ℕ} → ChainWords.Word q → ChainWords.Word q → ℕ :=
+fun {q} x y => Nat.card (ChainWords.Match (List.get x) (List.get y))
+def ChainWords.kids : {n : ℕ} → (Fin n → Fin n) → Fin n → Finset (Fin n) :=
+fun {n} p i => Finset.filter (fun j => p j = i ∧ j ≠ i) Finset.univ
+def ChainWords.equalCounts : {q n : ℕ} → ChainWords.Blocks q n → ChainWords.Blocks q n → Prop :=
+fun {q n} x y => ∀ (i : Fin n), ChainWords.hist (x i) = ChainWords.hist (y i)
+def ChainWords.exchange : {q n : ℕ} →
+  (Fin n → Fin n) →
+    ChainWords.Blocks q n → ChainWords.Blocks q n → ChainWords.Blocks q n → ChainWords.Blocks q n → Prop :=
+fun {q n} p before after seed offer =>
+  ∀ (i : Fin n) (c : Fin q),
+    ChainWords.hist (after i) c + ChainWords.hist (seed i) c + ∑ j ∈ ChainWords.kids p i, ChainWords.hist (offer j) c =
+      ChainWords.hist (before i) c + ChainWords.hist (offer i) c + ∑ j ∈ ChainWords.kids p i, ChainWords.hist (seed j) c
+def ChainWords.perms : {q n : ℕ} → ChainWords.Blocks q n → ChainWords.Blocks q n → ℕ :=
+fun {q n} before after => ∏ i : Fin n, ChainWords.waysToMatch (before i) (after i)
+def ChainWords.choices : {q n : ℕ} → ChainWords.Blocks q n → ChainWords.Blocks q n → ChainWords.Blocks q n → ℕ :=
+fun {q n} seed offer rest =>
+  ∏ i : Fin n, ChainWords.waysToMatch (seed i) (offer i) * ChainHistogram.good (seed i) (rest i)
+def ChainWords.assemble : {q n : ℕ} → ChainWords.Blocks q n → ChainWords.Blocks q n → ChainWords.Blocks q n :=
+fun {q n} seed rest i => rest i ++ seed i
+def ChainWords.Draws : {q : ℕ} → ChainWords.Word q → ChainWords.Word q → Type :=
+fun {q} seed x =>
+  List.brecOn x fun x f =>
+    (match (motive := (x : ChainWords.Word q) → List.below x → Type) x with
+      | [] => fun x => Unit
+      | c :: l => fun x => Option { i // (l ++ seed).get i = c } × x.1)
+      f
+def ChainWords.segments : {q n : ℕ} →
+  (Fin n → Fin n) → ChainWords.Blocks q n → ChainWords.Blocks q n → ChainWords.Blocks q n :=
+fun {q n} p idle out i => idle i ++ (ChainWords.kids p i).toList.bind out
+def ChainWords.BlockBijections : {q n : ℕ} → ChainWords.Blocks q n → ChainWords.Blocks q n → Type :=
+fun {q n} before after => (i : Fin n) → ChainWords.Match (List.get (before i)) (List.get (after i))
+def ChainWords.UrnChoices : {q n : ℕ} → ChainWords.Blocks q n → ChainWords.Blocks q n → ChainWords.Blocks q n → Type :=
+fun {q n} seed offer rest =>
+  (i : Fin n) → ChainWords.Match (List.get (seed i)) (List.get (offer i)) × ChainWords.Draws (seed i) (rest i)
+@[reducible] def ChainCopies.Place : {B : Type} → ℕ → (B → Type) → Type → Type :=
+fun {B} t S I => Fin t ⊕ (b : B) × S b ⊕ I
+@[reducible] def ChainCopies.Tape : {B I : Type} → ℕ → ℕ → (B → Type) → (I → Type) → Type :=
+fun {B I} q t S P => Equiv.Perm (Fin t) × ((b : B) → Equiv.Perm (S b)) × ((i : I) → Fin q ⊕ P i)
+structure ChainCopies.Layout : {B I : Type} → ℕ → (B → Type) → (I → Type) → Type
+number of parameters: 5
+constructor:
+ChainCopies.Layout.mk : {B I : Type} →
+  {t : ℕ} →
+    {S : B → Type} →
+      {P : I → Type} →
+        (send : (b : B) → S b → ChainCopies.Place t S I) →
+          (source : (i : I) → P i → ChainCopies.Place t S I) →
+            (height : ChainCopies.Place t S I → ℕ) →
+              (∀ (b : B) (u v : S b), height (send b u) < height (Sum.inr (Sum.inl ⟨b, v⟩))) →
+                (∀ (i : I) (j : P i), height (source i j) < height (Sum.inr (Sum.inr i))) → ChainCopies.Layout t S P
+fields:
+send : (b : B) → S b → ChainCopies.Place t S I
+source : (i : I) → P i → ChainCopies.Place t S I
+height : ChainCopies.Place t S I → ℕ
+down : ∀ (b : B) (u v : S b), self.height (self.send b u) < self.height (Sum.inr (Sum.inl ⟨b, v⟩))
+earlier : ∀ (i : I) (j : P i), self.height (self.source i j) < self.height (Sum.inr (Sum.inr i))
+@[reducible] def ChainCopies.Output : {B : Type} → ℕ → ℕ → (B → Type) → Type → Type :=
+fun {B} q t S I => ChainCopies.Place t S I → Fin q
+@[irreducible] def ChainCopies.origin : {q t : ℕ} →
+  {B I : Type} →
+    {S : B → Type} →
+      {P : I → Type} → ChainCopies.Layout t S P → ChainCopies.Tape q t S P → ChainCopies.Place t S I → Fin t ⊕ Fin q :=
+fun {q t} {B I} {S} {P} l d =>
+  ⋯.fix fun a a_1 =>
+    (match (motive :=
+        (x : ChainCopies.Place t S I) →
+          ((y : ChainCopies.Place t S I) →
+              (invImage (fun x => l.height x) instWellFoundedRelationOfSizeOf).1 y x → Fin t ⊕ Fin q) →
+            Fin t ⊕ Fin q)
+        a with
+      | Sum.inl a => fun x => Sum.inl (d.1 a)
+      | Sum.inr (Sum.inl ⟨b, v⟩) => fun x => x (l.send b ((d.2.1 b) v)) ⋯
+      | Sum.inr (Sum.inr i) => fun x =>
+        match d.2.2 i with
+        | Sum.inl c => Sum.inr c
+        | Sum.inr j => x (l.source i j) ⋯)
+      a_1
+def ChainCopies.value : {q t : ℕ} →
+  {B I : Type} →
+    {S : B → Type} →
+      {P : I → Type} →
+        ChainCopies.Layout t S P → ChainCopies.Tape q t S P → Sym (Fin q) t → ChainCopies.Output q t S I :=
+fun {q t} {B I} {S} {P} l d r => ChainHistogram.paint (ChainCopies.origin l d) r
+def ChainCopies.Valid : {q t : ℕ} →
+  {B I : Type} →
+    {S : B → Type} →
+      {P : I → Type} →
+        ChainCopies.Layout t S P → ChainCopies.Output q t S I → ChainCopies.Tape q t S P → Sym (Fin q) t → Prop :=
+fun {q t} {B I} {S} {P} l x d r =>
+  (∀ (a : Fin t), ChainHistogram.word r (d.1 a) = ChainCopies.root x a) ∧
+    (∀ (b : B) (j : S b), ChainCopies.offered l x b ((d.2.1 b) j) = ChainCopies.seed x b j) ∧
+      ∀ (i : I), ChainCopies.read l x i (d.2.2 i) = ChainCopies.letter x i
+def ChainCopies.Start : {q t : ℕ} → (Fin t → Fin q) → Type :=
+fun {q t} x => { u // ∀ (i : Fin t), ChainHistogram.word u.1 (u.2 i) = x i }
+def ChainCopies.Certificates : {q t : ℕ} →
+  {B I : Type} → {S : B → Type} → {P : I → Type} → ChainCopies.Layout t S P → ChainCopies.Output q t S I → Type :=
+fun {q t} {B I} {S} {P} l x =>
+  ChainCopies.Start (ChainCopies.root x) ×
+    ((b : B) → ChainWords.Match (ChainCopies.seed x b) (ChainCopies.offered l x b)) ×
+      ((i : I) → { u // ChainCopies.read l x i u = ChainCopies.letter x i })
+def ChainCopies.weight : {q t : ℕ} →
+  {B I : Type} →
+    {S : B → Type} →
+      {P : I → Type} →
+        ChainCopies.Layout t S P → [inst : Fintype B] → [inst : Fintype I] → ChainCopies.Output q t S I → ℕ :=
+fun {q t} {B I} {S} {P} l [Fintype B] [Fintype I] x =>
+  (∏ c : Fin q, (ChainWords.size (ChainCopies.root x) c).factorial) *
+    ((∏ b : B, Nat.card (ChainWords.Match (ChainCopies.seed x b) (ChainCopies.offered l x b))) *
+      ∏ i : I, (Nat.card { j // x (l.source i j) = ChainCopies.letter x i } + 1))
+def ChainCopies.total : {q t : ℕ} →
+  {B I : Type} →
+    {S : B → Type} →
+      [inst : Fintype B] →
+        [inst : Fintype I] → [inst : (b : B) → Fintype (S b)] → ChainCopies.Output q t S I → Multiset (Fin q) :=
+fun {q t} {B I} {S} [Fintype B] [Fintype I] [(b : B) → Fintype (S b)] x => Multiset.map x Finset.univ.val
+@[reducible] def ChainSwaps.Slot : {n : ℕ} → ℕ → (Fin n → ℕ) → (Fin n → ℕ) → Type :=
+fun {n} t k r => ChainCopies.Place t (ChainSwaps.Seeds k) (ChainSwaps.Singles r)
+def ChainSwaps.owner : {t n : ℕ} → {k r : Fin n → ℕ} → ChainSwaps.Slot t k r → ChainSwaps.Block n :=
+fun {t n} {k r} x =>
+  match x with
+  | Sum.inl val => none
+  | Sum.inr (Sum.inl ⟨b, snd⟩) => some b
+  | Sum.inr (Sum.inr ⟨b, snd⟩) => some b
+def ChainSwaps.initial : {t n : ℕ} → {k r : Fin n → ℕ} → ChainSwaps.Slot t k r → Prop :=
+fun {t n} {k r} x =>
+  match x with
+  | Sum.inr (Sum.inl val) => True
+  | x => False
+structure ChainSwaps.Tree : {n : ℕ} → ℕ → (Fin n → ℕ) → (Fin n → ℕ) → Type
+number of parameters: 4
+constructor:
+ChainSwaps.Tree.mk : {n t : ℕ} →
+  {k r : Fin n → ℕ} →
+    (parent : Fin n → ChainSwaps.Block n) →
+      (∀ (b : Fin n), ChainSwaps.depth (parent b) < ChainSwaps.depth (some b)) →
+        (v : Equiv.Perm (ChainSwaps.Slot t k r)) →
+          (∀ (z : ChainSwaps.Slot t k r), v (v z) = z) →
+            (∀ (b : Fin n) (j : Fin (k b)), ChainSwaps.owner (v (ChainSwaps.up b j)) = parent b) →
+              (∀ (z : ChainSwaps.Slot t k r), ¬ChainSwaps.initial z → v z = z ∨ ChainSwaps.initial (v z)) →
+                ChainSwaps.Tree t k r
+fields:
+parent : Fin n → ChainSwaps.Block n
+lt : ∀ (b : Fin n), ChainSwaps.depth (self.parent b) < ChainSwaps.depth (some b)
+v : Equiv.Perm (ChainSwaps.Slot t k r)
+invol : ∀ (z : ChainSwaps.Slot t k r), self.v (self.v z) = z
+edge : ∀ (b : Fin n) (j : Fin (k b)), ChainSwaps.owner (self.v (ChainSwaps.up b j)) = self.parent b
+pairs : ∀ (z : ChainSwaps.Slot t k r), ¬ChainSwaps.initial z → self.v z = z ∨ ChainSwaps.initial (self.v z)
+def ChainSwaps.Earlier : {n : ℕ} → (Fin n → ℕ) → (r : Fin n → ℕ) → ChainSwaps.Singles r → Type :=
+fun {n} k r i => Fin (k i.fst) ⊕ Fin ↑i.snd
+def ChainSwaps.previous : {t n : ℕ} →
+  {k r : Fin n → ℕ} → (i : ChainSwaps.Singles r) → ChainSwaps.Earlier k r i → ChainSwaps.Slot t k r :=
+fun {t n} {k r} i => Sum.elim (ChainSwaps.up i.fst) fun a => ChainSwaps.other i.fst ⟨↑a, ⋯⟩
+def ChainSwaps.layout : {t n : ℕ} →
+  {k r : Fin n → ℕ} → ChainSwaps.Tree t k r → ChainCopies.Layout t (ChainSwaps.Seeds k) (ChainSwaps.Earlier k r) :=
+fun {t n} {k r} G =>
+  { send := fun b j => G.v (ChainSwaps.up b j), source := ChainSwaps.previous, height := ChainSwaps.height, down := ⋯,
+    earlier := ⋯ }
+def ChainSwaps.Shuffles : {n : ℕ} → ℕ → (Fin n → ℕ) → (Fin n → ℕ) → Type :=
+fun {n} t k r => { u // ∀ (z : ChainSwaps.Slot t k r), ChainSwaps.owner (u z) = ChainSwaps.owner z }
+def ChainSwaps.moves : {t n : ℕ} →
+  {k r : Fin n → ℕ} → ChainSwaps.Tree t k r → ChainSwaps.Shuffles t k r → Equiv.Perm (ChainSwaps.Slot t k r) :=
+fun {t n} {k r} G u => Equiv.trans (↑u) G.v
+def ChainSwaps.Fixed : {q t n : ℕ} →
+  {k r : Fin n → ℕ} → ChainSwaps.Tree t k r → ChainSwaps.Shuffles t k r → ChainSwaps.Text q t k r → Prop :=
+fun {q t n} {k r} G u x => ∀ (z : ChainSwaps.Slot t k r), x ((ChainSwaps.moves G u) z) = x z
+def ChainSwaps.Orbit : {t n : ℕ} → {k r : Fin n → ℕ} → ChainSwaps.Tree t k r → ChainSwaps.Shuffles t k r → Type :=
+fun {t n} {k r} G u => Quot fun z y => (ChainSwaps.moves G u) z = y
+def ChainSwaps.cycles : {t n : ℕ} → {k r : Fin n → ℕ} → ChainSwaps.Tree t k r → ChainSwaps.Shuffles t k r → ℕ :=
+fun {t n} {k r} G u => Nat.card (ChainSwaps.Orbit G u)
+def ChainSwaps.fixedWith : {q t n : ℕ} →
+  {k r : Fin n → ℕ} → ChainSwaps.Tree t k r → ChainSwaps.Shuffles t k r → Multiset (Fin q) → ℕ :=
+fun {q t n} {k r} G u a => Nat.card { x // ChainSwaps.Fixed G u x ∧ ChainCopies.total x = a }
+def ChainSwaps.types : ℕ → ℕ → ℕ :=
+fun q m => (q + m - 1).choose m
+@[reducible] def ChainCut.Point : ℕ → Type → Type :=
+fun t A => Fin t ⊕ A
+inductive ChainCut.Hits : {t : ℕ} → {A : Type} → Equiv.Perm (ChainCut.Point t A) → ChainCut.Point t A → Fin t → Prop
+number of parameters: 3
+constructors:
+ChainCut.Hits.stop : ∀ {t : ℕ} {A : Type} {p : Equiv.Perm (ChainCut.Point t A)} (i : Fin t),
+  ChainCut.Hits p (Sum.inl i) i
+ChainCut.Hits.step : ∀ {t : ℕ} {A : Type} {p : Equiv.Perm (ChainCut.Point t A)} (a : A) (i : Fin t),
+  ChainCut.Hits p (p (Sum.inr a)) i → ChainCut.Hits p (Sum.inr a) i
+def ChainCut.link : {t : ℕ} →
+  {A : Type} → Equiv.Perm (ChainCut.Point t A) → ChainCut.Point t A → ChainCut.Point t A → Prop :=
+fun {t} {A} p z y => ∃ a, z = Sum.inr a ∧ y = p (Sum.inr a)
+def ChainCut.Pieces : {t : ℕ} → {A : Type} → Equiv.Perm (ChainCut.Point t A) → Type :=
+fun {t} {A} p => Quot (ChainCut.link p)
+def ChainCut.port : {t : ℕ} → {A : Type} → (p : Equiv.Perm (ChainCut.Point t A)) → Fin t → ChainCut.Pieces p :=
+fun {t} {A} p i => ChainCut.piece p (Sum.inl i)
+def ChainCut.endsAt : {t : ℕ} → {A : Type} → (p : Equiv.Perm (ChainCut.Point t A)) → ChainCut.Pieces p → Fin t → Prop :=
+fun {t} {A} p => Quot.lift (ChainCut.Hits p) ⋯
+def ChainCut.Away : {t : ℕ} → {A : Type} → Equiv.Perm (ChainCut.Point t A) → Type :=
+fun {t} {A} p => { b // b ∉ Set.range (ChainCut.port p) }
+def ChainCut.parts : {t : ℕ} →
+  {A : Type} → (p : Equiv.Perm (ChainCut.Point t A)) → Fin t ⊕ ChainCut.Away p ≃ ChainCut.Pieces p :=
+fun {t} {A} p =>
+  ((Equiv.ofInjective (ChainCut.port p) ⋯).sumCongr (Equiv.refl (ChainCut.Away p))).trans
+    (Equiv.sumCompl fun x => x ∈ Set.range (ChainCut.port p))
+def ChainCut.index : {t : ℕ} →
+  {A : Type} → (p : Equiv.Perm (ChainCut.Point t A)) → ChainCut.Point t A → Fin t ⊕ ChainCut.Away p :=
+fun {t} {A} p z => (ChainCut.parts p).symm (ChainCut.piece p z)
+def ChainCut.Stable : {t q : ℕ} → {A : Type} → Equiv.Perm (ChainCut.Point t A) → ChainCut.Text q t A → Prop :=
+fun {t q} {A} p x => ∀ (a : A), x (p (Sum.inr a)) = x (Sum.inr a)
+def ChainCut.unpack : {t q : ℕ} →
+  {A : Type} →
+    (p : Equiv.Perm (ChainCut.Point t A)) →
+      (x : ChainCut.Text q t A) → ChainCut.Stable p x → Fin t ⊕ ChainCut.Away p → Fin q :=
+fun {t q} {A} p x h => Quot.lift x ⋯ ∘ ⇑(ChainCut.parts p)
+@[reducible] def ChainCut.Draw : {t : ℕ} → {A : Type} → Equiv.Perm (ChainCut.Point t A) → ℕ → Type :=
+fun {t} {A} p q => Equiv.Perm (Fin t) × (ChainCut.Away p → Fin q)
+def ChainCut.origin : {t q : ℕ} →
+  {A : Type} → (p : Equiv.Perm (ChainCut.Point t A)) → ChainCut.Draw p q → ChainCut.Point t A → Fin t ⊕ Fin q :=
+fun {t q} {A} p d z => Sum.map (⇑d.1) d.2 (ChainCut.index p z)
+def ChainCut.shifted : {t : ℕ} →
+  {A : Type} → Equiv.Perm (ChainCut.Point t A) → Equiv.Perm (Fin t) → Equiv.Perm (ChainCut.Point t A) :=
+fun {t} {A} p u => Equiv.trans (u.sumCongr (Equiv.refl A)) p
+def ChainCut.Fixes : {t q : ℕ} →
+  {A : Type} → Equiv.Perm (ChainCut.Point t A) → Equiv.Perm (Fin t) → ChainCut.Text q t A → Prop :=
+fun {t q} {A} p u x => ∀ (z : ChainCut.Point t A), x ((ChainCut.shifted p u) z) = x z
+def ChainCut.Invariant : {t : ℕ} → {A : Type} → (Equiv.Perm (ChainCut.Point t A) → ℕ) → Prop :=
+fun {t} {A} w => ∀ (p : Equiv.Perm (ChainCut.Point t A)) (u : Equiv.Perm (Fin t)), w (ChainCut.shifted p u) = w p
+def ChainCut.fixed : {t : ℕ} → {A : Type} → Equiv.Perm (ChainCut.Point t A) → ℕ → ℕ :=
+fun {t} {A} p q => Nat.card { x // ∀ (z : ChainCut.Point t A), x (p z) = x z }
+def ChainCut.prescribed : {t q : ℕ} →
+  {A : Type} → Equiv.Perm (ChainCut.Point t A) → [inst : Fintype A] → Multiset (Fin q) → ℕ :=
+fun {t q} {A} p [Fintype A] a =>
+  Nat.card { x // (∀ (z : ChainCut.Point t A), x (p z) = x z) ∧ ChainCut.histogram x = a }
+def ChainTransfer.inside : {S A : Type} → {t : ℕ} → ChainCut.Point t A ≃ S → Equiv.Perm (Fin t) → Equiv.Perm S :=
+fun {S A} {t} e u => e.symm.trans (Equiv.trans (u.sumCongr (Equiv.refl A)) e)
+def ChainTransfer.view : {S A : Type} →
+  {t : ℕ} → ChainCut.Point t A ≃ S → Equiv.Perm S → Equiv.Perm S → Equiv.Perm (ChainCut.Point t A) :=
+fun {S A} {t} e v g => e.trans (Equiv.trans g (Equiv.trans v e.symm))
+def ChainTransfer.Closed : {D S A : Type} →
+  {t : ℕ} → {a c : D → Equiv.Perm S} → ChainSchedules.Law a c → ChainCut.Point t A ≃ S → Prop :=
+fun {D S A} {t} {a c} l e =>
+  ∀ (u : Equiv.Perm (Fin t)) (y : l.Blocks), ∃ z, l.action z = l.action y * ChainTransfer.inside e u
+def ChainTransfer.sample : {D S A : Type} →
+  {t : ℕ} →
+    (D → Equiv.Perm S) →
+      (D → Equiv.Perm S) → ChainCut.Point t A ≃ S → Equiv.Perm S → D → Equiv.Perm (ChainCut.Point t A) :=
+fun {D S A} {t} a c e v d => ChainTransfer.view e v ((a d)⁻¹ * c d)
+def ChainTransfer.parallel : {S T : Type} → (Equiv.Perm S → Prop) → (Equiv.Perm T → Prop) → Equiv.Perm (S ⊕ T) → Prop :=
+fun {S T} F H g => ∃ x y, F x ∧ H y ∧ Equiv.sumCongr x y = g
+structure ChainTransfer.Room : {S : Type} → ℕ → (Equiv.Perm S → Prop) → Type 1
+number of parameters: 3
+constructor:
+ChainTransfer.Room.mk : {S : Type} →
+  {t : ℕ} →
+    {F : Equiv.Perm S → Prop} →
+      (rest : Type) →
+        Finite rest →
+          (chart : ChainCut.Point t rest ≃ S) →
+            (∀ (u : Equiv.Perm (Fin t)), F (ChainTransfer.inside chart u)) → ChainTransfer.Room t F
+fields:
+rest : Type
+fin : Finite self.rest
+chart : ChainCut.Point t self.rest ≃ S
+allows : ∀ (u : Equiv.Perm (Fin t)), F (ChainTransfer.inside self.chart u)
+def ChainTransfer.largest : {b : ℕ} →
+  (s : ChainSchedules.Tree) → ChainSchedules.Plan b s → ChainSchedules.Plan b s → ℕ :=
+fun {b} x x_1 x_2 =>
+  ChainSchedules.Tree.brecOn (motive := fun x => ChainSchedules.Plan b x → ChainSchedules.Plan b x → ℕ) x
+    (fun x f x_3 x_4 =>
+      (match (motive :=
+          (x : ChainSchedules.Tree) →
+            ChainSchedules.Plan b x →
+              ChainSchedules.Plan b x →
+                ChainSchedules.Tree.below (motive := fun x => ChainSchedules.Plan b x → ChainSchedules.Plan b x → ℕ) x →
+                  ℕ)
+          x, x_3, x_4 with
+        | ChainSchedules.Tree.tip m, x, x_5 => fun x => Nat.card (Fin m)
+        | l.fork r, i, j => fun x =>
+          if i.1 = j.1 then max (x.1.1 i.2.1 j.2.1) (x.2.1 i.2.2 j.2.2)
+          else Nat.card (ChainSchedules.Slot l ⊕ ChainSchedules.Slot r))
+        f)
+    x_1 x_2
+def ChainTransfer.both : {b b' : ℕ} →
+  (s s' : ChainSchedules.Tree) →
+    (i j : ChainSchedules.Plan b s) →
+      (i' j' : ChainSchedules.Plan b' s') →
+        ChainSchedules.Law (ChainSchedules.join (ChainSchedules.order false s i) (ChainSchedules.order false s' i'))
+          (ChainSchedules.join (ChainSchedules.order true s j) (ChainSchedules.order true s' j')) :=
+fun {b b'} s s' i j i' j' =>
+  ChainSchedules.independent (ChainSchedules.schedule s i j) (ChainSchedules.schedule s' i' j')
+def ChainTransfer.biggest : {b b' : ℕ} →
+  (s s' : ChainSchedules.Tree) →
+    (i j : ChainSchedules.Plan b s) →
+      (i' j' : ChainSchedules.Plan b' s') →
+        ChainTransfer.Room (max (ChainTransfer.largest s i j) (ChainTransfer.largest s' i' j'))
+          (ChainTransfer.parallel (ChainSchedules.Within s i j) (ChainSchedules.Within s' i' j')) :=
+fun {b b'} s s' i j i' j' => ChainTransfer.combine ⋯ ⋯ (ChainTransfer.select s i j) (ChainTransfer.select s' i' j')
+def ChainTransfer.rounds : {b b' : ℕ} →
+  (s s' : ChainSchedules.Tree) →
+    ChainSchedules.Plan b s →
+      ChainSchedules.Plan b s →
+        ChainSchedules.Plan b' s' →
+          ChainSchedules.Plan b' s' →
+            Equiv.Perm (ChainSchedules.Slot s ⊕ ChainSchedules.Slot s') →
+              ChainSchedules.Tape b s × ChainSchedules.Tape b' s' →
+                ChainSchedules.Slot s ⊕ ChainSchedules.Slot s' ≃ ChainSchedules.Slot s ⊕ ChainSchedules.Slot s' :=
+fun {b b'} s s' i j i' j' v d =>
+  Equiv.trans
+    ((ChainSchedules.join (ChainSchedules.order false s i) (ChainSchedules.order false s' i') d)⁻¹ *
+      ChainSchedules.join (ChainSchedules.order true s j) (ChainSchedules.order true s' j') d)
+    v
+def ChainTransfer.allWords : {S : Type} → Equiv.Perm S → ℕ → ℕ :=
+fun {S} g q => Nat.card { x // ∀ (z : S), x (g z) = x z }
+def ChainTransfer.oneType : {S : Type} → {q : ℕ} → [inst : Fintype S] → Equiv.Perm S → Multiset (Fin q) → ℕ :=
+fun {S} {q} [Fintype S] g a => Nat.card { x // (∀ (z : S), x (g z) = x z) ∧ Multiset.map x Finset.univ.val = a }
+def ChainTransfer.stops : ChainSchedules.Cuts → ℕ :=
+fun x =>
+  ChainSchedules.Cuts.brecOn x fun x f =>
+    (match (motive := (x : ChainSchedules.Cuts) → ChainSchedules.Cuts.below x → ℕ) x with
+      | ChainSchedules.Cuts.stop => fun x => 1
+      | l.pair r => fun x => x.1.1 + x.2.1)
+      f
+def ChainCover.hist : {S : Type} → [inst : Fintype S] → {q : ℕ} → (S → Fin q) → Multiset (Fin q) :=
+fun {S} [Fintype S] {q} x => Multiset.map x Finset.univ.val
+def ChainCover.mass : {S : Type} → {q : ℕ} → (S → Fin q) → ℕ :=
+fun {S} {q} x => ∏ c : Fin q, (ChainWords.size x c).factorial
+def ChainCover.hit : {S : Type} →
+  {q : ℕ} → (S → Fin q) → (S → Fin q) → Equiv.Perm S → Equiv.Perm S → Equiv.Perm S → Prop :=
+fun {S} {q} x y g u v => ∀ (z : S), y (v (g z)) = x (u z)
+def ChainCover.fixed : {S : Type} → {q : ℕ} → (S → Fin q) → Equiv.Perm S → Prop :=
+fun {S} {q} x g => ∀ (z : S), x (g z) = x z
+@[reducible] def ChainCover.Trial : Type → Type → Type :=
+fun D S => D × Equiv.Perm S × Equiv.Perm S
+def ChainCover.score : {S D P : Type} →
+  [inst : Fintype P] → {q : ℕ} → (D → P → Equiv.Perm S) → (S → Fin q) → (S → Fin q) → ChainCover.Trial D S → ℕ :=
+fun {S D P} [Fintype P] {q} g x y t => ∑ i : P, if ChainCover.hit x y (g t.1 i) t.2.1 t.2.2 then 1 else 0
+def ChainCover.moment : {S D P : Type} →
+  [inst : Fintype S] →
+    [inst : Fintype D] → [inst : Fintype P] → {q : ℕ} → (D → P → Equiv.Perm S) → Multiset (Fin q) → ℕ :=
+fun {S D P} [Fintype S] [Fintype D] [Fintype P] {q} g h =>
+  ∑ d : D, ∑ i : P, ∑ j : P, ChainTransfer.oneType ((g d i)⁻¹ * g d j) h
+def ChainCover.successes : {T : Type} → [inst : Fintype T] → (T → ℕ) → Finset T :=
+fun {T} [Fintype T] f => Finset.filter (fun t => 0 < f t) Finset.univ
+def ChainCover.remains : {T A : Type} → [inst : Fintype T] → (A → T → Prop) → Finset A → Finset T → Finset A :=
+fun {T A} [Fintype T] ok r s => Finset.filter (fun a => ∀ t ∈ s, ¬ok a t) r
+def ChainCover.initial : {S : Type} → [inst : Fintype S] → {d : ℕ} → S ≃ Fin d → ℕ → Finset S :=
+fun {S} [Fintype S] {d} e n => Finset.filter (fun z => ↑(e z) < n) Finset.univ
+def ChainCover.cut : {S : Type} →
+  [inst : Fintype S] → {d : ℕ} → S ≃ Fin d → Equiv.Perm S → Equiv.Perm S → ℕ → Finset (S ⊕ S) :=
+fun {S} [Fintype S] {d} e u v n =>
+  (Finset.map (Equiv.toEmbedding u) (ChainCover.initial e ((n + 1) / 2))).disjSum
+    (Finset.map (Equiv.toEmbedding v) (ChainCover.initial e (n / 2)))
+def ChainCover.panel : {S D P : Type} →
+  [inst : Fintype S] →
+    [inst : Fintype P] →
+      {d : ℕ} → S ≃ Fin d → (D → P → Equiv.Perm S) → ChainCover.Trial D S → ℕ → Finset (Finset (S ⊕ S)) :=
+fun {S D P} [Fintype S] [Fintype P] {d} e g t n =>
+  Finset.image (fun i => ChainCover.cut e t.2.1 (Equiv.trans (g t.1 i) t.2.2) n) Finset.univ
+def ChainSides.width : ChainSchedules.Tree → ℕ :=
+fun x =>
+  ChainSchedules.Tree.brecOn x fun x f =>
+    (match (motive := (x : ChainSchedules.Tree) → ChainSchedules.Tree.below x → ℕ) x with
+      | ChainSchedules.Tree.tip n => fun x => n
+      | l.fork r => fun x => x.1.1 + x.2.1)
+      f
+def ChainSides.index : (t : ChainSchedules.Tree) → ChainSchedules.Slot t ≃ Fin (ChainSides.width t) :=
+fun x =>
+  ChainSchedules.Tree.brecOn x fun x f =>
+    (match (motive :=
+        (x : ChainSchedules.Tree) → ChainSchedules.Tree.below x → ChainSchedules.Slot x ≃ Fin (ChainSides.width x))
+        x with
+      | ChainSchedules.Tree.tip n => fun x => Equiv.refl (ChainSchedules.Slot (ChainSchedules.Tree.tip n))
+      | l.fork r => fun x => (Equiv.sumCongr x.1.1 x.2.1).trans finSumFinEquiv)
+      f
+def ChainSides.Book : ℕ → ChainSchedules.Tree → Type :=
+fun b x =>
+  ChainSchedules.Tree.brecOn x fun x f =>
+    (match (motive := (x : ChainSchedules.Tree) → ChainSchedules.Tree.below x → Type) x with
+      | ChainSchedules.Tree.tip n => fun x => Unit
+      | l.fork r => fun x => ChainSchedules.Store b (ChainSchedules.Slot l ⊕ ChainSchedules.Slot r) (x.1.1 × x.2.1))
+      f
+def ChainSides.Route : ℕ → ChainSchedules.Tree → Type :=
+fun b x =>
+  ChainSchedules.Tree.brecOn x fun x f =>
+    (match (motive := (x : ChainSchedules.Tree) → ChainSchedules.Tree.below x → Type) x with
+      | ChainSchedules.Tree.tip n => fun x => Equiv.Perm (Fin n)
+      | l.fork r => fun x => Fin b × x.1.1 × x.2.1)
+      f
+def ChainSides.play : {b : ℕ} →
+  (t : ChainSchedules.Tree) → ChainSides.Book b t → ChainSides.Route b t → Equiv.Perm (ChainSchedules.Slot t) :=
+fun {b} x x_1 x_2 =>
+  ChainSchedules.Tree.brecOn (motive := fun x =>
+    ChainSides.Book b x → ChainSides.Route b x → Equiv.Perm (ChainSchedules.Slot x)) x
+    (fun x f x_3 x_4 =>
+      (match (motive :=
+          (x : ChainSchedules.Tree) →
+            ChainSides.Book b x →
+              ChainSides.Route b x →
+                ChainSchedules.Tree.below (motive := fun x =>
+                    ChainSides.Book b x → ChainSides.Route b x → Equiv.Perm (ChainSchedules.Slot x)) x →
+                  Equiv.Perm (ChainSchedules.Slot x))
+          x, x_3, x_4 with
+        | ChainSchedules.Tree.tip n, x, i => fun x => i
+        | l.fork r, a, i => fun x => a.1 i.1 * (x.1.1 (a.2 i.1).1 i.2.1).sumCongr (x.2.1 (a.2 i.1).2 i.2.2))
+        f)
+    x_1 x_2
+def ChainSides.small : ChainSchedules.Tree → ℕ → Prop :=
+fun x x_1 =>
+  ChainSchedules.Tree.brecOn (motive := fun x => ℕ → Prop) x
+    (fun x f x_2 =>
+      (match (motive :=
+          (x : ChainSchedules.Tree) → ℕ → ChainSchedules.Tree.below (motive := fun x => ℕ → Prop) x → Prop) x, x_2 with
+        | ChainSchedules.Tree.tip n, x => fun x => n ≤ 3
+        | l.fork r, 0 => fun x => False
+        | l.fork r, h.succ => fun x => x.1.1 h ∧ x.2.1 h)
+        f)
+    x_1
+def ChainSides.front : (t : ChainSchedules.Tree) → ℕ → Set (ChainSchedules.Slot t) :=
+fun t n => {z | ↑((ChainSides.index t) z) < n}
+def ChainSides.axis : {S : Type} →
+  {d : ℕ} → S ≃ Fin d → (t : ChainSchedules.Tree) → ChainSides.width t = d → ChainSchedules.Slot t ≃ S :=
+fun {S} {d} e t h => (ChainSides.index t).trans ((finCongr h).trans e.symm)
+def ChainSides.lay : {S : Type} →
+  {b d : ℕ} →
+    S ≃ Fin d →
+      (t : ChainSchedules.Tree) → ChainSides.width t = d → ChainSides.Book b t → ChainSides.Route b t → Equiv.Perm S :=
+fun {S} {b d} e t h a i =>
+  (ChainSides.axis e t h).symm.trans (Equiv.trans (ChainSides.play t a i) (ChainSides.axis e t h))
+def ChainSides.paired : {S D P : Type} → (D → P → Equiv.Perm S) → (D → P → Equiv.Perm S) → D → P → S ≃ S :=
+fun {S D P} A B a i => (Equiv.symm (A a i)).trans (B a i)
+def ChainSides.exchange : {S : Type} → Equiv.Perm S → Equiv.Perm S → S ⊕ S ≃ S ⊕ S :=
+fun {S} u v => Equiv.trans (u.sumCongr v) (Equiv.sumComm S S)
+def ChainSides.doubled : {S : Type} → {q : ℕ} → Equiv.Perm S → (S → Fin q) → S ⊕ S → Fin q :=
+fun {S} {q} u x => Sum.elim (x ∘ ⇑u) x
+def ChainMean.plans : (b : ℕ) → (t : ChainSchedules.Tree) → Fintype (ChainSchedules.Plan b t) :=
+fun b x =>
+  ChainSchedules.Tree.brecOn x fun x f =>
+    (match (motive := (x : ChainSchedules.Tree) → ChainSchedules.Tree.below x → Fintype (ChainSchedules.Plan b x))
+        x with
+      | ChainSchedules.Tree.tip n => fun x => inferInstanceAs (Fintype Unit)
+      | l.fork r => fun x => inferInstanceAs (Fintype (Fin b × ChainSchedules.Plan b l × ChainSchedules.Plan b r)))
+      f
+@[reducible] def ChainMean.Pair : ℕ → ChainSchedules.Tree → Type :=
+fun b t => ChainSchedules.Plan b t × ChainSchedules.Plan b t
+def ChainMean.split : (b : ℕ) →
+  (l r : ChainSchedules.Tree) →
+    ChainMean.Pair b (l.fork r) ≃ (Fin b × Fin b) × ChainMean.Pair b l × ChainMean.Pair b r :=
+fun b l r =>
+  { toFun := fun x => ((x.1.1, x.2.1), (x.1.2.1, x.2.2.1), x.1.2.2, x.2.2.2),
+    invFun := fun x => ((x.1.1, x.2.1.1, x.2.2.1), x.1.2, x.2.1.2, x.2.2.2), left_inv := ⋯, right_inv := ⋯ }
+def ChainMean.total : ℕ → ChainSchedules.Tree → (ChainSchedules.Cuts → ℝ) → ℝ :=
+fun b t w => ∑ p : ChainMean.Pair b t, w (ChainSchedules.cuts t p.1 p.2)
+def ChainMean.N : ℕ → ChainSchedules.Tree → ℝ :=
+fun b t => ↑(Fintype.card (ChainMean.Pair b t))
+def ChainMean.price : ℝ → ChainSchedules.Cuts → ℝ :=
+fun c x =>
+  ChainSchedules.Cuts.brecOn x fun x f =>
+    (match (motive := (x : ChainSchedules.Cuts) → ChainSchedules.Cuts.below x → ℝ) x with
+      | ChainSchedules.Cuts.stop => fun x => 1
+      | l.pair r => fun x => c * x.1.1 * x.2.1)
+      f
+def ChainMean.fee : ℝ → ChainSchedules.Cuts → ℝ :=
+fun c x => ↑(ChainTransfer.stops x) * ChainMean.price c x
+def ChainMean.byType : (l r : ChainSchedules.Tree) →
+  [inst : Fintype (ChainSchedules.Slot l ⊕ ChainSchedules.Slot r)] →
+    [inst : Fintype (ChainSchedules.Tape 7 l × ChainSchedules.Tape 8 r)] →
+      Equiv.Perm (ChainSchedules.Slot l ⊕ ChainSchedules.Slot r) →
+        Multiset (Fin 2) → ChainMean.Pair 7 l → ChainMean.Pair 8 r → ℝ :=
+fun l r [Fintype (ChainSchedules.Slot l ⊕ ChainSchedules.Slot r)]
+    [Fintype (ChainSchedules.Tape 7 l × ChainSchedules.Tape 8 r)] v h x y =>
+  ↑(∑ a : ChainSchedules.Tape 7 l × ChainSchedules.Tape 8 r,
+      ChainTransfer.oneType (ChainTransfer.rounds l r x.1 x.2 y.1 y.2 v a) h)
+def ChainMean.unrestricted : (l r : ChainSchedules.Tree) →
+  [inst : Fintype (ChainSchedules.Tape 7 l × ChainSchedules.Tape 8 r)] →
+    Equiv.Perm (ChainSchedules.Slot l ⊕ ChainSchedules.Slot r) → ChainMean.Pair 7 l → ChainMean.Pair 8 r → ℝ :=
+fun l r [Fintype (ChainSchedules.Tape 7 l × ChainSchedules.Tape 8 r)] v x y =>
+  ↑(∑ a : ChainSchedules.Tape 7 l × ChainSchedules.Tape 8 r,
+      ChainTransfer.allWords (ChainTransfer.rounds l r x.1 x.2 y.1 y.2 v a) 2)
+def ChainDraw.Deck : ℕ → ChainSchedules.Tree → Type :=
+fun b x =>
+  ChainSchedules.Tree.brecOn x fun x f =>
+    (match (motive := (x : ChainSchedules.Tree) → ChainSchedules.Tree.below x → Type) x with
+      | ChainSchedules.Tree.tip n => fun x => Equiv.Perm (Fin n)
+      | l.fork r => fun x => Fin b → x.1.1 × x.2.1)
+      f
+def ChainDraw.route : {b : ℕ} →
+  (t : ChainSchedules.Tree) → ChainSchedules.Plan b t → ChainDraw.Deck b t → ChainSides.Route b t :=
+fun {b} x x_1 x_2 =>
+  ChainSchedules.Tree.brecOn (motive := fun x => ChainSchedules.Plan b x → ChainDraw.Deck b x → ChainSides.Route b x) x
+    (fun x f x_3 x_4 =>
+      (match (motive :=
+          (x : ChainSchedules.Tree) →
+            ChainSchedules.Plan b x →
+              ChainDraw.Deck b x →
+                ChainSchedules.Tree.below (motive := fun x =>
+                    ChainSchedules.Plan b x → ChainDraw.Deck b x → ChainSides.Route b x) x →
+                  ChainSides.Route b x)
+          x, x_3, x_4 with
+        | ChainSchedules.Tree.tip n, x, h => fun x => h
+        | l.fork r, p, h => fun x => (p.1, x.1.1 p.2.1 (h p.1).1, x.2.1 p.2.2 (h p.1).2))
+        f)
+    x_1 x_2
+def ChainDraw.merge : (b : ℕ) →
+  (t : ChainSchedules.Tree) → ChainSides.Book b t × ChainDraw.Deck b t × ChainDraw.Deck b t ≃ ChainSchedules.Tape b t :=
+fun b x =>
+  ChainSchedules.Tree.brecOn x fun x f =>
+    (match (motive :=
+        (x : ChainSchedules.Tree) →
+          ChainSchedules.Tree.below x →
+            ChainSides.Book b x × ChainDraw.Deck b x × ChainDraw.Deck b x ≃ ChainSchedules.Tape b x)
+        x with
+      | ChainSchedules.Tree.tip n => fun x =>
+        { toFun := Prod.snd, invFun := fun z => ((), z), left_inv := ⋯, right_inv := ⋯ }
+      | l.fork r => fun x =>
+        let m := x.1.1;
+        let n := x.2.1;
+        {
+          toFun := fun x =>
+            match x with
+            | (a, x, y) => (a.1, fun j => (m ((a.2 j).1, (x j).1, (y j).1), n ((a.2 j).2, (x j).2, (y j).2))),
+          invFun := fun a =>
+            ((a.1, fun j => ((m.symm (a.2 j).1).1, (n.symm (a.2 j).2).1)), fun j =>
+              ((m.symm (a.2 j).1).2.1, (n.symm (a.2 j).2).2.1), fun j =>
+              ((m.symm (a.2 j).1).2.2, (n.symm (a.2 j).2).2.2)),
+          left_inv := ⋯, right_inv := ⋯ })
+      f
+@[reducible] def ChainDraw.D : ChainSchedules.Tree → ChainSchedules.Tree → Type :=
+fun l r => ChainSides.Book 7 l × ChainSides.Book 8 r
+@[reducible] def ChainDraw.P : ChainSchedules.Tree → ChainSchedules.Tree → Type :=
+fun l r => (ChainSchedules.Plan 7 l × ChainDraw.Deck 7 l) × ChainSchedules.Plan 8 r × ChainDraw.Deck 8 r
+@[reducible] def ChainDraw.Run : ChainSchedules.Tree → ChainSchedules.Tree → Type :=
+fun l r => ChainMean.Pair 7 l × ChainMean.Pair 8 r × ChainSchedules.Tape 7 l × ChainSchedules.Tape 8 r
+def ChainDraw.put : (l r : ChainSchedules.Tree) →
+  ChainDraw.D l r × ChainDraw.P l r × ChainDraw.P l r ≃ ChainDraw.Run l r :=
+fun l r =>
+  {
+    toFun := fun z =>
+      ((z.2.2.1.1, z.2.1.1.1), (z.2.1.2.1, z.2.2.2.1), (ChainDraw.merge 7 l) (z.1.1, z.2.2.1.2, z.2.1.1.2),
+        (ChainDraw.merge 8 r) (z.1.2, z.2.1.2.2, z.2.2.2.2)),
+    invFun := fun z =>
+      let x := (ChainDraw.merge 7 l).symm z.2.2.1;
+      let y := (ChainDraw.merge 8 r).symm z.2.2.2;
+      ((x.1, y.1), ((z.1.2, x.2.2), z.2.1.1, y.2.1), (z.1.1, x.2.1), z.2.1.2, y.2.2),
+    left_inv := ⋯, right_inv := ⋯ }
+def ChainDraw.cross : {d : ℕ} →
+  (l r : ChainSchedules.Tree) →
+    ChainSides.width l = d → ChainSides.width r = d → Equiv.Perm (ChainSchedules.Slot l ⊕ ChainSchedules.Slot r) :=
+fun {d} l r hl hr =>
+  let e := (ChainSides.axis (Equiv.refl (Fin d)) l hl).trans (ChainSides.axis (Equiv.refl (Fin d)) r hr).symm;
+  (e.sumCongr e.symm).trans (Equiv.sumComm (ChainSchedules.Slot r) (ChainSchedules.Slot l))
+def ChainDraw.matchPerm : {d : ℕ} →
+  (l r : ChainSchedules.Tree) →
+    ChainSides.width l = d → ChainSides.width r = d → ChainDraw.D l r → ChainDraw.P l r → Equiv.Perm (Fin d) :=
+fun {d} l r hl hr z i =>
+  (Equiv.symm (ChainSides.lay (Equiv.refl (Fin d)) l hl z.1 (ChainDraw.route l i.1.1 i.1.2))).trans
+    (ChainSides.lay (Equiv.refl (Fin d)) r hr z.2 (ChainDraw.route r i.2.1 i.2.2))
+def ChainDraw.measured : {d : ℕ} →
+  (l r : ChainSchedules.Tree) →
+    ChainSides.width l = d →
+      ChainSides.width r = d →
+        ChainDraw.Run l r →
+          ChainSchedules.Slot l ⊕ ChainSchedules.Slot r ≃ ChainSchedules.Slot l ⊕ ChainSchedules.Slot r :=
+fun {d} l r hl hr a => ChainTransfer.rounds l r a.1.1 a.1.2 a.2.1.1 a.2.1.2 (ChainDraw.cross l r hl hr) a.2.2
+def ChainDraw.GridEstimate : {d : ℕ} →
+  (l r : ChainSchedules.Tree) →
+    ChainSides.width l = d →
+      ChainSides.width r = d → [inst : Fintype (ChainSchedules.Tape 7 l × ChainSchedules.Tape 8 r)] → Prop :=
+fun {d} l r hl hr [Fintype (ChainSchedules.Tape 7 l × ChainSchedules.Tape 8 r)] =>
+  ∀ (x : ChainMean.Pair 7 l) (y : ChainMean.Pair 8 r),
+    ChainMean.unrestricted l r (ChainDraw.cross l r hl hr) x y ≤
+      (↑(Nat.card (ChainSchedules.Slot l)) + 1) * ↑(Fintype.card (ChainSchedules.Tape 7 l × ChainSchedules.Tape 8 r)) *
+          ChainMean.price 2 (ChainSchedules.cuts l x.1 x.2) *
+        ChainMean.price (9 / 4) (ChainSchedules.cuts r y.1 y.2)
+def ChainDraw.Promise : ℕ → ℕ → Prop :=
+fun d h =>
+  ∃ F,
+    F.card ≤ 5120 * (2 * d + 1) ^ 2 * 56 ^ h ∧
+      ∀ (x y : Fin d → Fin 2),
+        ChainCover.hist x = ChainCover.hist y →
+          ∃ u v,
+            (∀ (z : Fin d), y (v z) = x (u z)) ∧
+              Monotone (ChainCover.cut (Equiv.refl (Fin d)) u v) ∧
+                ∀ n ≤ 2 * d,
+                  ChainCover.cut (Equiv.refl (Fin d)) u v n ∈ F ∧ (ChainCover.cut (Equiv.refl (Fin d)) u v n).card = n
+@[reducible] def ChainGaps.Marks : Type :=
+Finset ℕ
+def ChainGaps.valid : ℕ → ChainGaps.Marks → Prop :=
+fun d C => ∀ x ∈ C, 0 < x ∧ x < d
+def ChainGaps.lo : ChainGaps.Marks → ℕ → ℕ :=
+fun C i => (insert 0 (Finset.filter (fun x => x ≤ i) C)).max' ⋯
+def ChainGaps.hi : ℕ → ChainGaps.Marks → ℕ → ℕ :=
+fun d C i => (insert d (Finset.filter (fun x => i < x) C)).min' ⋯
+def ChainGaps.length : ℕ → ChainGaps.Marks → ℕ → ℕ :=
+fun d C i => ChainGaps.hi d C i - i
+def ChainGaps.factor : ℕ → ChainGaps.Marks → ℕ → ℝ :=
+fun d C i => ↑(ChainGaps.length d C i) + 1
+def ChainGaps.mass : ℕ → ChainGaps.Marks → ℝ :=
+fun d C => ∏ x ∈ insert 0 C, ChainGaps.factor d C x
+def ChainGaps.gain : ℕ → ℕ → ℝ :=
+fun a b => (↑a + 1) * (↑b + 1) / (↑a + ↑b + 1)
+def ChainScale.H : ℕ → ℕ :=
+fun k => 3 * 2 ^ k
+def ChainScale.point : ℕ → ℕ → ℕ → Prop :=
+fun o x k => ∃ z, x + o = ChainScale.H k * (2 * z + 1)
+def ChainScale.grid : ℕ → ℕ → ℕ → ℕ → ChainGaps.Marks → Prop :=
+fun m o L R C =>
+  ∀ x ∈ C,
+    L < x ∧
+      x < R ∧
+        ∃ k ≤ m,
+          ChainScale.point o x k ∧
+            (x ≤ L + ChainScale.H k ∨ x - ChainScale.H k ∈ C) ∧ (R ≤ x + ChainScale.H k ∨ x + ChainScale.H k ∈ C)
+def ChainScale.coarse : ℕ → ℕ → ChainGaps.Marks → Prop :=
+fun o k C => ∀ x ∈ C, ∀ (j : ℕ), ChainScale.point o x j → k ≤ j
+def ChainGrid.keep : ℕ → ChainGaps.Marks → (t : ChainSchedules.Tree) → Equiv.Perm (ChainSchedules.Slot t) → Prop :=
+fun L C t g =>
+  ∀ (z : ChainSchedules.Slot t), ∀ a ∈ C, a ≤ L + ↑((ChainSides.index t) z) ↔ a ≤ L + ↑((ChainSides.index t) (g z))
+def ChainGrid.Fits : ℕ → ℕ → ℕ → ℕ → ChainSchedules.Tree → Prop :=
+fun m o L R t =>
+  L + ChainSides.width t = R ∧
+    ∀ {b : ℕ} (i j : ChainSchedules.Plan b t),
+      ∃ C,
+        ChainScale.grid m o L R C ∧
+          (∀ (c : ℝ), ChainMean.price c (ChainSchedules.cuts t i j) = c ^ Finset.card C) ∧
+            ∀ (z : Equiv.Perm (ChainSchedules.Slot t)), ChainSchedules.Within t i j z ↔ ChainGrid.keep L C t z
+def ChainLayout.tag : {S : Type} → {n : ℕ} → (S → ChainSwaps.Block n) → Equiv.Perm S → S → ChainSwaps.Block n × Bool :=
+fun {S} {n} c v x => (c x, decide (ChainSwaps.depth (c (v x)) < ChainSwaps.depth (c x)))
+def ChainLayout.K : {S : Type} → {n : ℕ} → (S → ChainSwaps.Block n) → Equiv.Perm S → Fin n → ℕ :=
+fun {S} {n} c v i => ChainWords.size (ChainLayout.tag c v) (some i, true)
+def ChainLayout.R : {S : Type} → {n : ℕ} → (S → ChainSwaps.Block n) → Equiv.Perm S → Fin n → ℕ :=
+fun {S} {n} c v i => ChainWords.size (ChainLayout.tag c v) (some i, false)
+def ChainLayout.color : {n t : ℕ} → {k r : Fin n → ℕ} → ChainSwaps.Slot t k r → ChainSwaps.Block n × Bool :=
+fun {n t} {k r} x => (ChainSwaps.owner x, decide (ChainSwaps.initial x))
+@[reducible] def ChainLayout.Space : {S : Type} → {n : ℕ} → (S → ChainSwaps.Block n) → Equiv.Perm S → Type :=
+fun {S} {n} c v => ChainSwaps.Slot (ChainWords.size c none) (ChainLayout.K c v) (ChainLayout.R c v)
+def ChainLayout.encode : {S : Type} →
+  {n : ℕ} →
+    (c : S → ChainSwaps.Block n) →
+      (v : Equiv.Perm S) → [inst : Finite S] → ChainWords.Match ChainLayout.color (ChainLayout.tag c v) :=
+fun {S} {n} c v [Finite S] =>
+  (ChainWords.byColor ChainLayout.color (ChainLayout.tag c v)).symm fun p => Fintype.equivOfCardEq ⋯
+def ChainLayout.E : {S : Type} →
+  {n : ℕ} →
+    (c : S → ChainSwaps.Block n) →
+      (v : Equiv.Perm S) →
+        [inst : Finite S] → ChainSwaps.Slot (ChainWords.size c none) (ChainLayout.K c v) (ChainLayout.R c v) ≃ S :=
+fun {S} {n} c v [Finite S] => ↑(ChainLayout.encode c v)
+structure ChainLayout.Shape : {S : Type} → {n : ℕ} → (S → ChainSwaps.Block n) → Equiv.Perm S → Prop
+number of parameters: 4
+constructor:
+ChainLayout.Shape.mk : ∀ {S : Type} {n : ℕ} {c : S → ChainSwaps.Block n} {v : Equiv.Perm S},
+  (∀ (z : S), v (v z) = z) →
+    (∀ (z : S), ChainSwaps.depth (c (v z)) ≠ ChainSwaps.depth (c z)) →
+      (∀ (i : Fin n),
+          ∃ p,
+            ChainSwaps.depth p < ChainSwaps.depth (some i) ∧
+              ∀ (z : S), c z = some i → ChainSwaps.depth (c (v z)) < ChainSwaps.depth (c z) → c (v z) = p) →
+        ChainLayout.Shape c v
+fields:
+flip : ∀ (z : S), v (v z) = z
+diff : ∀ (z : S), ChainSwaps.depth (c (v z)) ≠ ChainSwaps.depth (c z)
+prior : ∀ (i : Fin n),
+  ∃ p,
+    ChainSwaps.depth p < ChainSwaps.depth (some i) ∧
+      ∀ (z : S), c z = some i → ChainSwaps.depth (c (v z)) < ChainSwaps.depth (c z) → c (v z) = p
+def ChainLayout.tree : {S : Type} →
+  {n : ℕ} →
+    (c : S → ChainSwaps.Block n) →
+      (v : Equiv.Perm S) →
+        [inst : Finite S] →
+          ChainLayout.Shape c v → ChainSwaps.Tree (ChainWords.size c none) (ChainLayout.K c v) (ChainLayout.R c v) :=
+fun {S} {n} c v [Finite S] h =>
+  { parent := fun i => ⋯.choose, lt := ⋯, v := (ChainLayout.E c v).symm.permCongr v, invol := ⋯, edge := ⋯, pairs := ⋯ }
+def ChainLayout.blocks : {S D : Type} →
+  {n : ℕ} → (S → ChainSwaps.Block n) → {a b : D → Equiv.Perm S} → ChainSchedules.Law a b → Prop :=
+fun {S D} {n} c {a b} f => ∀ (u : Equiv.Perm S), (∃ x, f.action x = u) ↔ ∀ (z : S), c (u z) = c z
+@[reducible] def ChainLayout.A : {S : Type} → {n : ℕ} → (S → ChainSwaps.Block n) → Equiv.Perm S → Type :=
+fun {S} {n} c v => ChainSwaps.Shuffles (ChainWords.size c none) (ChainLayout.K c v) (ChainLayout.R c v)
+def ChainLayout.rename : {S D : Type} →
+  {n : ℕ} →
+    (c : S → ChainSwaps.Block n) →
+      (v : Equiv.Perm S) →
+        [inst : Finite S] →
+          {a b : D → Equiv.Perm S} →
+            (f : ChainSchedules.Law a b) → ChainLayout.blocks c f → f.Blocks ≃ ChainLayout.A c v :=
+fun {S D} {n} c v [Finite S] {a b} f h =>
+  let g := fun i => ⟨(ChainLayout.E c v).symm.permCongr (f.action i), ⋯⟩;
+  Equiv.ofBijective g ⋯
+def ChainLayout.productMap : {S D : Type} →
+  {n : ℕ} →
+    (c : S → ChainSwaps.Block n) →
+      (v : Equiv.Perm S) →
+        [inst : Finite S] →
+          {a b : D → Equiv.Perm S} →
+            (f : ChainSchedules.Law a b) → ChainLayout.blocks c f → D ≃ ChainLayout.A c v × f.Rest :=
+fun {S D} {n} c v [Finite S] {a b} f h => f.split.trans ((ChainLayout.rename c v f h).prodCongr (Equiv.refl f.Rest))
+theorem ChainLayout.Shape.prior : ∀ {S : Type} {n : ℕ} {c : S → ChainSwaps.Block n} {v : Equiv.Perm S},
+  ChainLayout.Shape c v →
+    ∀ (i : Fin n),
+      ∃ p,
+        ChainSwaps.depth p < ChainSwaps.depth (some i) ∧
+          ∀ (z : S), c z = some i → ChainSwaps.depth (c (v z)) < ChainSwaps.depth (c z) → c (v z) = p :=
+⋯
+def ChainScan.start : {d : ℕ} → ChainGaps.Marks → Fin d → Fin d :=
+fun {d} C i => ⟨ChainGaps.lo C ↑i, ⋯⟩
+def ChainScan.L : {d : ℕ} → ChainGaps.Marks → Fin d → ChainSwaps.Block d :=
+fun {d} C i => if ChainGaps.lo C ↑i = 0 then none else some (ChainScan.start C i)
+def ChainScan.R : {d : ℕ} → ChainGaps.Marks → Fin d → ChainSwaps.Block d :=
+fun {d} D i => some (ChainScan.start D i)
+def ChainScan.apart : ChainGaps.Marks → ChainGaps.Marks → Prop :=
+fun C D => 0 ∉ C ∧ ∀ i ∈ C, i ∉ D
+def ChainScan.la : {d : ℕ} → {l : ChainSchedules.Tree} → ChainSides.width l = d → ChainSchedules.Slot l ≃ Fin d :=
+fun {d} {l} hl => ChainSides.axis (Equiv.refl (Fin d)) l hl
+def ChainScan.ra : {d : ℕ} → {r : ChainSchedules.Tree} → ChainSides.width r = d → ChainSchedules.Slot r ≃ Fin d :=
+fun {d} {r} hr => ChainSides.axis (Equiv.refl (Fin d)) r hr
+def ChainScan.label : {d : ℕ} →
+  {l r : ChainSchedules.Tree} →
+    ChainSides.width l = d →
+      ChainSides.width r = d →
+        ChainGaps.Marks → ChainGaps.Marks → ChainSchedules.Slot l ⊕ ChainSchedules.Slot r → ChainSwaps.Block d :=
+fun {d} {l r} hl hr C D => Sum.elim (ChainScan.L C ∘ ⇑(ChainScan.la hl)) (ChainScan.R D ∘ ⇑(ChainScan.ra hr))
+def ChainScan.pop : ℕ → ChainGaps.Marks → ℕ → ℕ :=
+fun d C i => ∑ z : Fin d, if ChainGaps.lo C ↑z = i then 1 else 0
+def ChainFinal.bit : ℤ → Fin 2 :=
+fun x => if x = 1 then 1 else 0
+def ChainFinal.seq : {X : Type} →
+  {d : ℕ} → Fin d ⊕ Fin d ≃ X → Equiv.Perm (Fin d) → Equiv.Perm (Fin d) → ℕ → Finset X :=
+fun {X} {d} e u v j => Finset.map e.toEmbedding (ChainCover.cut (Equiv.refl (Fin d)) u v j)
+def ChainFinal.Balanced : {X : Type} →
+  [inst : Fintype X] → [inst : DecidableEq X] → Finset X → Finset X → ℕ → Finset (Finset X) → Prop :=
+fun {X} [Fintype X] [DecidableEq X] L R d F =>
+  ∀ (σ : X → ℤ),
+    (∀ (z : X), σ z = 1 ∨ σ z = -1) →
+      ∑ z : X, σ z = 0 →
+        ∃ S,
+          Monotone S ∧
+            S 0 = ∅ ∧
+              S (2 * d) = Finset.univ ∧
+                (∀ n ≤ 2 * d, S n ∈ F ∧ (S n).card = n ∧ |∑ z ∈ S n, σ z| ≤ 1) ∧
+                  ∀ j < d,
+                    ∃ a ∈ L, ∃ b ∈ R, S (2 * j + 1) = insert a (S (2 * j)) ∧ S (2 * j + 2) = insert b (S (2 * j + 1))
+Compiler-only unsafe placeholders outside proofs 99
+Theorem declarations including generated ones 585
+Transitive axioms ["propext","Quot.sound","Classical.choice"]
+ChainHistogram.ordered {q t : ℕ} (r : Sym (Fin q) t) : Monotone (ChainHistogram.word r)
+'ChainHistogram.ordered' depends on axioms: [propext, Quot.sound]
+ChainHistogram.recover {q t : ℕ} : Function.Injective ChainHistogram.word
+'ChainHistogram.recover' depends on axioms: [propext, Quot.sound]
+ChainHistogram.marks.{u_1} {q t : ℕ} {A : Type u_1} [Fintype A] (o : A → Fin t ⊕ Fin q) (r : Sym (Fin q) t)
+  (c : Fin q) :
+  Multiset.card (Multiset.filter (fun x => x ≤ c) (ChainHistogram.hist o r)) = (ChainHistogram.marked o r c).card
+'ChainHistogram.marks' depends on axioms: [propext, Quot.sound]
+ChainHistogram.strict.{u_1} {q t : ℕ} {A : Type u_1} [Fintype A] (o : A → Fin t ⊕ Fin q)
+  (kept : ∀ (i : Fin t), ∃ a, o a = Sum.inl i) (r s : Sym (Fin q) t) (i : Fin t)
+  (hlt : ChainHistogram.word r i < ChainHistogram.word s i) :
+  (ChainHistogram.marked o s (ChainHistogram.word r i)).card <
+    (ChainHistogram.marked o r (ChainHistogram.word r i)).card
+'ChainHistogram.strict' depends on axioms: [propext, Quot.sound]
+ChainHistogram.hist_injective.{u_1} {q t : ℕ} {A : Type u_1} [Fintype A] (o : A → Fin t ⊕ Fin q)
+  (kept : ∀ (i : Fin t), ∃ a, o a = Sum.inl i) : Function.Injective (ChainHistogram.hist o)
+'ChainHistogram.hist_injective' depends on axioms: [propext, Quot.sound]
+ChainHistogram.single.{u_1} {q t : ℕ} {A : Type u_1} [Fintype A] (o : A → Fin t ⊕ Fin q)
+  (kept : ∀ (i : Fin t), ∃ a, o a = Sum.inl i) (target : Multiset (Fin q)) (w : ℕ) :
+  (∑ r : Sym (Fin q) t, if ChainHistogram.hist o r = target then w else 0) ≤ w
+'ChainHistogram.single' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainHistogram.weighted.{u_1, u_2} {q t : ℕ} {A : Type u_1} {Ω : Type u_2} [Fintype A] [Fintype Ω]
+  (origins : Ω → A → Fin t ⊕ Fin q) (kept : ∀ (u : Ω) (i : Fin t), ∃ a, origins u a = Sum.inl i) (w : Ω → ℕ)
+  (target : Multiset (Fin q)) :
+  ((q + t - 1).choose t * ∑ u : Ω, ∑ r : Sym (Fin q) t, if ChainHistogram.hist (origins u) r = target then w u else 0) ≤
+    ∑ u : Ω, ∑ _r : Sym (Fin q) t, w u
+'ChainHistogram.weighted' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainHistogram.ways_count {q : ℕ} (l : List (Fin q)) (c : Fin q) : ChainHistogram.ways l c = List.count c l + 1
+'ChainHistogram.ways_count' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainHistogram.mass_cons {q : ℕ} (l : List (Fin q)) (a : Fin q) :
+  ChainHistogram.mass (a :: l) = ChainHistogram.ways l a * ChainHistogram.mass l
+'ChainHistogram.mass_cons' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainHistogram.continuations {q : ℕ} (seed rest : List (Fin q)) :
+  ChainHistogram.good seed rest * ChainHistogram.mass seed = ChainHistogram.mass (rest ++ seed)
+'ChainHistogram.continuations' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainHistogram.from_empty {q : ℕ} (l : List (Fin q)) : ChainHistogram.good [] l = ChainHistogram.mass l
+'ChainHistogram.from_empty' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainHistogram.normalization (q n : ℕ) : ChainHistogram.tapes q n = (q + n).choose n * n.factorial
+'ChainHistogram.normalization' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainSchedules.finiteTape (b : ℕ) (t : ChainSchedules.Tree) : Finite (ChainSchedules.Tape b t)
+'ChainSchedules.finiteTape' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainSchedules.tape_inhabited (b : ℕ) (t : ChainSchedules.Tree) : Nonempty (ChainSchedules.Tape b t)
+'ChainSchedules.tape_inhabited' does not depend on any axioms
+ChainSchedules.count_perm (S : Type) [Finite S] : Nat.card (Equiv.Perm S) = (Nat.card S).factorial
+'ChainSchedules.count_perm' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainSchedules.count_blocks {b : ℕ} (t : ChainSchedules.Tree) (p q : ChainSchedules.Plan b t) :
+  Nat.card (ChainSchedules.schedule t p q).Blocks = ChainSchedules.volume t p q
+'ChainSchedules.count_blocks' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainSchedules.Law.uniform {D S : Type} {a c : D → Equiv.Perm S} (l : ChainSchedules.Law a c) (ok : l.Rest → Prop)
+  (g : l.Blocks) :
+  Nat.card l.Blocks * Nat.card { d // ok (l.split d).2 ∧ (a d)⁻¹ * c d = l.action g } =
+    Nat.card { d // ok (l.split d).2 }
+'ChainSchedules.Law.uniform' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainSchedules.Law.support {D S : Type} {a c : D → Equiv.Perm S} (l : ChainSchedules.Law a c) (d : D) :
+  ∃! g, l.action g = (a d)⁻¹ * c d
+'ChainSchedules.Law.support' depends on axioms: [Quot.sound]
+ChainSchedules.two_grids {b b' : ℕ} (t u : ChainSchedules.Tree) (p q : ChainSchedules.Plan b t)
+  (v w : ChainSchedules.Plan b' u)
+  (ok : (ChainSchedules.independent (ChainSchedules.schedule t p q) (ChainSchedules.schedule u v w)).Rest → Prop)
+  (x : (ChainSchedules.schedule t p q).Blocks) (y : (ChainSchedules.schedule u v w).Blocks) :
+  let l := ChainSchedules.independent (ChainSchedules.schedule t p q) (ChainSchedules.schedule u v w);
+  let A := ChainSchedules.join (ChainSchedules.order false t p) (ChainSchedules.order false u v);
+  let B := ChainSchedules.join (ChainSchedules.order true t q) (ChainSchedules.order true u w);
+  ChainSchedules.volume t p q * ChainSchedules.volume u v w *
+      Nat.card
+        { d //
+          ok (l.split d).2 ∧
+            (A d)⁻¹ * B d =
+              Equiv.sumCongr ((ChainSchedules.schedule t p q).action x) ((ChainSchedules.schedule u v w).action y) } =
+    Nat.card { d // ok (l.split d).2 }
+'ChainSchedules.two_grids' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainSchedules.within_iff {b : ℕ} (t : ChainSchedules.Tree) (p q : ChainSchedules.Plan b t)
+  (z : Equiv.Perm (ChainSchedules.Slot t)) :
+  ChainSchedules.Within t p q z ↔ ∃ x, (ChainSchedules.schedule t p q).action x = z
+'ChainSchedules.within_iff' depends on axioms: [propext, Quot.sound]
+ChainSchedules.stays {b : ℕ} (t : ChainSchedules.Tree) (p q : ChainSchedules.Plan b t) (d : ChainSchedules.Tape b t) :
+  ChainSchedules.Within t p q ((ChainSchedules.order false t p d)⁻¹ * ChainSchedules.order true t q d)
+'ChainSchedules.stays' depends on axioms: [propext, Quot.sound]
+ChainSchedules.positive_volume {b : ℕ} (t : ChainSchedules.Tree) (p q : ChainSchedules.Plan b t) :
+  0 < ChainSchedules.volume t p q
+'ChainSchedules.positive_volume' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainSchedules.exact_count {b : ℕ} (t : ChainSchedules.Tree) (p q : ChainSchedules.Plan b t)
+  (z : Equiv.Perm (ChainSchedules.Slot t)) [Decidable (ChainSchedules.Within t p q z)] :
+  ChainSchedules.volume t p q *
+      Nat.card { d // (ChainSchedules.order false t p d)⁻¹ * ChainSchedules.order true t q d = z } =
+    if ChainSchedules.Within t p q z then Nat.card (ChainSchedules.Tape b t) else 0
+'ChainSchedules.exact_count' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainSchedules.same_cuts {b : ℕ} (t : ChainSchedules.Tree) (p q p' q' : ChainSchedules.Plan b t)
+  (h : ChainSchedules.cuts t p q = ChainSchedules.cuts t p' q') :
+  ChainSchedules.volume t p q = ChainSchedules.volume t p' q' ∧
+    ∀ (z : Equiv.Perm (ChainSchedules.Slot t)), ChainSchedules.Within t p q z ↔ ChainSchedules.Within t p' q' z
+'ChainSchedules.same_cuts' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainSchedules.conditional {b : ℕ} {I : Type} [Fintype I] (t : ChainSchedules.Tree) (p q : ChainSchedules.Plan b t)
+  (a c : I → ChainSchedules.Plan b t) (weight : I → ℕ)
+  (same : ∀ (i : I), ChainSchedules.cuts t (a i) (c i) = ChainSchedules.cuts t p q)
+  (z : Equiv.Perm (ChainSchedules.Slot t)) [Decidable (ChainSchedules.Within t p q z)] :
+  ChainSchedules.volume t p q *
+      ∑ i : I,
+        weight i *
+          Nat.card { d // (ChainSchedules.order false t (a i) d)⁻¹ * ChainSchedules.order true t (c i) d = z } =
+    if ChainSchedules.Within t p q z then (∑ i : I, weight i) * Nat.card (ChainSchedules.Tape b t) else 0
+'ChainSchedules.conditional' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainWords.no_match {A B C : Type} (f : A → C) (g : B → C) (h : ChainWords.size f ≠ ChainWords.size g) :
+  Nat.card (ChainWords.Match f g) = 0
+'ChainWords.no_match' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainWords.count_match {A B C : Type} [Finite A] [Finite B] [Fintype C] (f : A → C) (g : B → C)
+  (h : ChainWords.size f = ChainWords.size g) :
+  Nat.card (ChainWords.Match f g) = ∏ c : C, (ChainWords.size f c).factorial
+'ChainWords.count_match' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainWords.get_size {q : ℕ} (w : ChainWords.Word q) : ChainWords.size (List.get w) = ChainWords.hist w
+'ChainWords.get_size' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainWords.matches_of_eq {q : ℕ} (x y : ChainWords.Word q) (h : ChainWords.hist x = ChainWords.hist y) :
+  ChainWords.waysToMatch x y = ChainHistogram.mass x
+'ChainWords.matches_of_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainWords.matches_of_ne {q : ℕ} (x y : ChainWords.Word q) (h : ChainWords.hist x ≠ ChainWords.hist y) :
+  ChainWords.waysToMatch x y = 0
+'ChainWords.matches_of_ne' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainWords.child {q : ℕ} (seed offer rest : ChainWords.Word q) (h : ChainWords.hist seed = ChainWords.hist offer) :
+  ChainWords.waysToMatch seed offer * ChainHistogram.good seed rest = ChainHistogram.mass (rest ++ seed)
+'ChainWords.child' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainWords.no_transfer {q n : ℕ} (p : Fin n → Fin n) (hp : ∀ (i : Fin n), p i ≤ i)
+  (before after seed offer : ChainWords.Blocks q n) (he : ChainWords.exchange p before after seed offer) :
+  ChainWords.equalCounts before after ↔ ChainWords.equalCounts seed offer
+'ChainWords.no_transfer' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainWords.per_word {q n : ℕ} (p : Fin n → Fin n) (hp : ∀ (i : Fin n), p i ≤ i)
+  (seed offer rest after : ChainWords.Blocks q n)
+  (he : ChainWords.exchange p (ChainWords.assemble seed rest) after seed offer) :
+  ChainWords.perms (ChainWords.assemble seed rest) after = ChainWords.choices seed offer rest
+'ChainWords.per_word' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainWords.draws_card {q : ℕ} (seed w : ChainWords.Word q) :
+  Nat.card (ChainWords.Draws seed w) = ChainHistogram.good seed w
+'ChainWords.draws_card' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainWords.segment_hist {q n : ℕ} (p : Fin n → Fin n) (idle out : ChainWords.Blocks q n) (i : Fin n) (c : Fin q) :
+  ChainWords.hist (ChainWords.segments p idle out i) c =
+    ChainWords.hist (idle i) c + ∑ j ∈ ChainWords.kids p i, ChainWords.hist (out j) c
+'ChainWords.segment_hist' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainWords.exchange_slots {q n : ℕ} (p : Fin n → Fin n) (idle seed offer : ChainWords.Blocks q n) :
+  ChainWords.exchange p (ChainWords.assemble seed (ChainWords.segments p idle offer))
+    (ChainWords.assemble offer (ChainWords.segments p idle seed)) seed offer
+'ChainWords.exchange_slots' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainWords.slot_counts {q n : ℕ} (p : Fin n → Fin n) (hp : ∀ (i : Fin n), p i ≤ i)
+  (idle seed offer : ChainWords.Blocks q n) :
+  Nat.card
+      (ChainWords.BlockBijections (ChainWords.assemble seed (ChainWords.segments p idle offer))
+        (ChainWords.assemble offer (ChainWords.segments p idle seed))) =
+    Nat.card (ChainWords.UrnChoices seed offer (ChainWords.segments p idle offer))
+'ChainWords.slot_counts' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainWords.division {A B : Type} [Finite A] [Finite B] (side : A → Bool) (assignment : B → Bool)
+  (h : ChainWords.size side = ChainWords.size assignment) :
+  Nat.card (ChainWords.Match side assignment) =
+    (ChainWords.size side true).factorial * (ChainWords.size side false).factorial
+'ChainWords.division' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainWords.witness_iff {q n : ℕ} (p : Fin n → Fin n) (hp : ∀ (i : Fin n), p i ≤ i)
+  (idle seed offer : ChainWords.Blocks q n) :
+  Nonempty
+      (ChainWords.BlockBijections (ChainWords.assemble seed (ChainWords.segments p idle offer))
+        (ChainWords.assemble offer (ChainWords.segments p idle seed))) ↔
+    Nonempty (ChainWords.UrnChoices seed offer (ChainWords.segments p idle offer))
+'ChainWords.witness_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainCopies.retained {q t : ℕ} {B I : Type} {S : B → Type} {P : I → Type} (l : ChainCopies.Layout t S P)
+  (d : ChainCopies.Tape q t S P) (i : Fin t) : ∃ a, ChainCopies.origin l d a = Sum.inl i
+'ChainCopies.retained' depends on axioms: [Quot.sound]
+ChainCopies.generated {q t : ℕ} {B I : Type} {S : B → Type} {P : I → Type} (l : ChainCopies.Layout t S P)
+  (d : ChainCopies.Tape q t S P) (r : Sym (Fin q) t) : ChainCopies.Valid l (ChainCopies.value l d r) d r
+'ChainCopies.generated' depends on axioms: [propext, Quot.sound]
+ChainCopies.compatible {q t : ℕ} {B I : Type} {S : B → Type} {P : I → Type} (l : ChainCopies.Layout t S P)
+  (x : ChainCopies.Output q t S I) (d : ChainCopies.Tape q t S P) (r : Sym (Fin q) t) :
+  ChainCopies.value l d r = x ↔ ChainCopies.Valid l x d r
+'ChainCopies.compatible' depends on axioms: [propext, Quot.sound]
+ChainCopies.sorted_packet {q t : ℕ} (r : Sym (Fin q) t) : ChainCopies.packet (ChainHistogram.word r) = r
+'ChainCopies.sorted_packet' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainCopies.packet_size {q t : ℕ} (f : Fin t → Fin q) (c : Fin q) :
+  Multiset.count c ↑(ChainCopies.packet f) = ChainWords.size f c
+'ChainCopies.packet_size' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainCopies.forced {q t : ℕ} (x : Fin t → Fin q) (s : ChainCopies.Start x) : ChainCopies.packet x = (↑s).1
+'ChainCopies.forced' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainCopies.start_count {q t : ℕ} (x : Fin t → Fin q) :
+  Nat.card (ChainCopies.Start x) = ∏ c : Fin q, (ChainWords.size x c).factorial
+'ChainCopies.start_count' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainCopies.multiplicity {q t : ℕ} {B I : Type} {S : B → Type} {P : I → Type} (l : ChainCopies.Layout t S P) [Fintype B]
+  [Fintype I] [(i : I) → Fintype (P i)] (x : ChainCopies.Output q t S I) :
+  Nat.card { a // ChainCopies.value l a.1 a.2 = x } = ChainCopies.weight l x
+'ChainCopies.multiplicity' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainCopies.regroup {q t : ℕ} {B I : Type} {S : B → Type} {P : I → Type} (l : ChainCopies.Layout t S P) [Fintype B]
+  [Fintype I] [(i : I) → Fintype (P i)] [(b : B) → Fintype (S b)] (f : ChainCopies.Output q t S I → ℕ) :
+  ∑ x : ChainCopies.Output q t S I, ChainCopies.weight l x * f x =
+    ∑ d : ChainCopies.Tape q t S P, ∑ r : Sym (Fin q) t, f (ChainCopies.value l d r)
+'ChainCopies.regroup' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainCopies.concentration {q t : ℕ} {B I : Type} {S : B → Type} {P : I → Type} (l : ChainCopies.Layout t S P)
+  [Fintype B] [Fintype I] [(i : I) → Fintype (P i)] [(b : B) → Fintype (S b)] (target : Multiset (Fin q)) :
+  ((q + t - 1).choose t *
+      ∑ x : ChainCopies.Output q t S I, if ChainCopies.total x = target then ChainCopies.weight l x else 0) ≤
+    ∑ x : ChainCopies.Output q t S I, ChainCopies.weight l x
+'ChainCopies.concentration' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainCopies.normalization {q t : ℕ} {B I : Type} {S : B → Type} {P : I → Type} (l : ChainCopies.Layout t S P)
+  [Fintype B] [Fintype I] [(i : I) → Fintype (P i)] [(b : B) → Fintype (S b)] :
+  ∑ x : ChainCopies.Output q t S I, ChainCopies.weight l x =
+    ((q + t - 1).choose t * t.factorial * ∏ b : B, (Fintype.card (S b)).factorial) * ∏ i : I, (q + Fintype.card (P i))
+'ChainCopies.normalization' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainCopies.atom {q t : ℕ} {B I : Type} {S : B → Type} {P : I → Type} (l : ChainCopies.Layout t S P) [Fintype B]
+  [Fintype I] [(i : I) → Fintype (P i)] [(b : B) → Fintype (S b)] (hq : 0 < q) (target : Multiset (Fin q)) :
+  (∑ x : ChainCopies.Output q t S I, if ChainCopies.total x = target then ChainCopies.weight l x else 0) ≤
+    (t.factorial * ∏ b : B, (Fintype.card (S b)).factorial) * ∏ i : I, (q + Fintype.card (P i))
+'ChainCopies.atom' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainSwaps.continuation {q : ℕ} {A : Type} [Fintype A] {m : ℕ} (f : A → Fin q) (w : Fin m → Fin q) :
+  ChainSwaps.volume f * ∏ i : Fin m, ChainSwaps.factor f w i = ChainSwaps.volume (Sum.elim f w)
+'ChainSwaps.continuation' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainSwaps.root_size {q t n : ℕ} {k r : Fin n → ℕ} (x : ChainSwaps.Text q t k r) (c : Fin q) :
+  ChainWords.size (ChainSwaps.observed x) (none, c) = ChainWords.size (ChainCopies.root x) c
+'ChainSwaps.root_size' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainSwaps.branch_size {q t n : ℕ} {k r : Fin n → ℕ} (x : ChainSwaps.Text q t k r) (b : Fin n) (c : Fin q) :
+  ChainWords.size (ChainSwaps.observed x) (some b, c) = ChainWords.size (ChainSwaps.branch x b) c
+'ChainSwaps.branch_size' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainSwaps.paired {t n : ℕ} {k r : Fin n → ℕ} (G : ChainSwaps.Tree t k r) (b : Fin n) (j : Fin (k b)) :
+  ¬ChainSwaps.initial (G.v (ChainSwaps.up b j))
+'ChainSwaps.paired' depends on axioms: [propext, Quot.sound]
+ChainSwaps.balance {q t n : ℕ} {k r : Fin n → ℕ} (G : ChainSwaps.Tree t k r) (x : ChainSwaps.Text q t k r)
+  (i : ChainSwaps.Block n) (c : Fin q) :
+  ↑(ChainWords.size (ChainSwaps.observed x) (i, c)) -
+      ↑(ChainWords.size (ChainSwaps.observed (ChainSwaps.turned G x)) (i, c)) =
+    ∑ b : Fin n,
+      ((if some b = i then ChainSwaps.flux G x c b else 0) - if G.parent b = i then ChainSwaps.flux G x c b else 0)
+'ChainSwaps.balance' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainSwaps.conservation {q t n : ℕ} {k r : Fin n → ℕ} (G : ChainSwaps.Tree t k r) (x : ChainSwaps.Text q t k r) :
+  ChainWords.size (ChainSwaps.observed x) = ChainWords.size (ChainSwaps.observed (ChainSwaps.turned G x)) ↔
+    ∀ (b : Fin n),
+      ChainWords.size (ChainCopies.seed x b) = ChainWords.size (ChainCopies.offered (ChainSwaps.layout G) x b)
+'ChainSwaps.conservation' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainSwaps.group_mass {q t n : ℕ} {k r : Fin n → ℕ} (G : ChainSwaps.Tree t k r) (x : ChainSwaps.Text q t k r)
+  (b : Fin n)
+  (h : ChainWords.size (ChainCopies.seed x b) = ChainWords.size (ChainCopies.offered (ChainSwaps.layout G) x b)) :
+  Nat.card (ChainWords.Match (ChainCopies.seed x b) (ChainCopies.offered (ChainSwaps.layout G) x b)) *
+      ∏ i : Fin (r b), ChainSwaps.singleCount x ⟨b, i⟩ =
+    ChainSwaps.volume (ChainSwaps.branch x b)
+'ChainSwaps.group_mass' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainSwaps.per_text {q t n : ℕ} {k r : Fin n → ℕ} (G : ChainSwaps.Tree t k r) (x : ChainSwaps.Text q t k r) :
+  Nat.card (ChainWords.Match (ChainSwaps.observed x) (ChainSwaps.observed (ChainSwaps.turned G x))) =
+    ChainCopies.weight (ChainSwaps.layout G) x
+'ChainSwaps.per_text' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainSwaps.fixing {q t n : ℕ} {k r : Fin n → ℕ} (G : ChainSwaps.Tree t k r) (x : ChainSwaps.Text q t k r) :
+  (∑ u : ChainSwaps.Shuffles t k r, if ChainSwaps.Fixed G u x then 1 else 0) =
+    ChainCopies.weight (ChainSwaps.layout G) x
+'ChainSwaps.fixing' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainSwaps.double_count {q t n : ℕ} {k r : Fin n → ℕ} (G : ChainSwaps.Tree t k r) (f : ChainSwaps.Text q t k r → ℕ) :
+  (∑ u : ChainSwaps.Shuffles t k r, ∑ x : ChainSwaps.Text q t k r, if ChainSwaps.Fixed G u x then f x else 0) =
+    ∑ x : ChainCopies.Output q t (ChainSwaps.Seeds k) (ChainSwaps.Singles r),
+      ChainCopies.weight (ChainSwaps.layout G) x * f x
+'ChainSwaps.double_count' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainSwaps.fixed_total {t n : ℕ} {k r : Fin n → ℕ} (G : ChainSwaps.Tree t k r) (q : ℕ) (u : ChainSwaps.Shuffles t k r) :
+  (∑ x : ChainSwaps.Text q t k r, if ChainSwaps.Fixed G u x then 1 else 0) = q ^ ChainSwaps.cycles G u
+'ChainSwaps.fixed_total' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainSwaps.by_histogram {q t n : ℕ} {k r : Fin n → ℕ} (G : ChainSwaps.Tree t k r) (a : Multiset (Fin q)) :
+  (q + t - 1).choose t * ∑ u : ChainSwaps.Shuffles t k r, ChainSwaps.fixedWith G u a ≤
+    ∑ u : ChainSwaps.Shuffles t k r, q ^ ChainSwaps.cycles G u
+'ChainSwaps.by_histogram' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainSwaps.shuffles_card {n : ℕ} (t : ℕ) (k r : Fin n → ℕ) :
+  Nat.card (ChainSwaps.Shuffles t k r) = t.factorial * ∏ b : Fin n, (k b + r b).factorial
+'ChainSwaps.shuffles_card' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainSwaps.counted {t n : ℕ} {k r : Fin n → ℕ} (G : ChainSwaps.Tree t k r) (q : ℕ) :
+  ∑ u : ChainSwaps.Shuffles t k r, q ^ ChainSwaps.cycles G u =
+    ((q + t - 1).choose t * t.factorial * ∏ b : Fin n, (k b).factorial) * ∏ b : Fin n, ∏ j : Fin (r b), (q + (k b + ↑j))
+'ChainSwaps.counted' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainSwaps.growing (q s d : ℕ) :
+  ChainSwaps.types (q + 1) s * s.factorial * ∏ j : Fin d, (q + 1 + (s + ↑j)) =
+    ChainSwaps.types (q + 1) (s + d) * (s + d).factorial
+'ChainSwaps.growing' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainSwaps.product_identity {t n : ℕ} {k r : Fin n → ℕ} (G : ChainSwaps.Tree t k r) (q : ℕ) (hq : 0 < q) :
+  (∑ u : ChainSwaps.Shuffles t k r, q ^ ChainSwaps.cycles G u) * ∏ b : Fin n, ChainSwaps.types q (k b) =
+    Nat.card (ChainSwaps.Shuffles t k r) * (ChainSwaps.types q t * ∏ b : Fin n, ChainSwaps.types q (k b + r b))
+'ChainSwaps.product_identity' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainCut.joined {t : ℕ} {A : Type} (p : Equiv.Perm (ChainCut.Point t A)) (a : A) :
+  ChainCut.piece p (Sum.inr a) = ChainCut.piece p (p (Sum.inr a))
+'ChainCut.joined' depends on axioms: [Quot.sound]
+ChainCut.separate {t : ℕ} {A : Type} (p : Equiv.Perm (ChainCut.Point t A)) : Function.Injective (ChainCut.port p)
+'ChainCut.separate' depends on axioms: [propext, Quot.sound]
+ChainCut.at_port {t : ℕ} {A : Type} (p : Equiv.Perm (ChainCut.Point t A)) (i : Fin t) :
+  ChainCut.index p (Sum.inl i) = Sum.inl i
+'ChainCut.at_port' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainCut.at_step {t : ℕ} {A : Type} (p : Equiv.Perm (ChainCut.Point t A)) (a : A) :
+  ChainCut.index p (p (Sum.inr a)) = ChainCut.index p (Sum.inr a)
+'ChainCut.at_step' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainCut.onto {t : ℕ} {A : Type} (p : Equiv.Perm (ChainCut.Point t A)) : Function.Surjective (ChainCut.index p)
+'ChainCut.onto' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainCut.recover {t q : ℕ} {A : Type} (p : Equiv.Perm (ChainCut.Point t A)) (x : ChainCut.Text q t A)
+  (h : ChainCut.Stable p x) (z : ChainCut.Point t A) : ChainCut.unpack p x h (ChainCut.index p z) = x z
+'ChainCut.recover' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainCut.kept {t q : ℕ} {A : Type} (p : Equiv.Perm (ChainCut.Point t A)) (d : ChainCut.Draw p q) (i : Fin t) :
+  ∃ a, ChainCut.origin p d a = Sum.inl i
+'ChainCut.kept' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainCut.static {t q : ℕ} {A : Type} (p : Equiv.Perm (ChainCut.Point t A)) (d : ChainCut.Draw p q) (r : Sym (Fin q) t) :
+  ChainCut.Stable p (ChainCut.paint p d r)
+'ChainCut.static' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainCut.count_in {t q : ℕ} {A : Type} (p : Equiv.Perm (ChainCut.Point t A)) [Fintype A] (x : ChainCut.Text q t A)
+  (h : ChainCut.Stable p x) : ChainWords.size (ChainCut.head x) = ChainWords.size (ChainCut.arrival p x)
+'ChainCut.count_in' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainCut.multiplicity {t q : ℕ} {A : Type} (p : Equiv.Perm (ChainCut.Point t A)) [Fintype A] (x : ChainCut.Text q t A) :
+  Nat.card { u // ChainCut.Fixes p u x } = Nat.card (ChainCut.Fiber p x)
+'ChainCut.multiplicity' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainCut.regroup {t q : ℕ} {A : Type} (p : Equiv.Perm (ChainCut.Point t A)) [Fintype A] (f : ChainCut.Text q t A → ℕ) :
+  (∑ u : Equiv.Perm (Fin t), ∑ x : ChainCut.Text q t A, if ChainCut.Fixes p u x then f x else 0) =
+    ∑ d : ChainCut.Draw p q, ∑ r : Sym (Fin q) t, f (ChainCut.paint p d r)
+'ChainCut.regroup' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainCut.single_block {t q : ℕ} {A : Type} (p : Equiv.Perm (ChainCut.Point t A)) [Fintype A] (a : Multiset (Fin q)) :
+  (q + t - 1).choose t * ∑ u : Equiv.Perm (Fin t), ChainCut.withCounts p u a ≤
+    ∑ u : Equiv.Perm (Fin t), ChainCut.words p q u
+'ChainCut.single_block' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainCut.volume {t : ℕ} {A : Type} (p : Equiv.Perm (ChainCut.Point t A)) [Fintype A] (q : ℕ) :
+  ∑ u : Equiv.Perm (Fin t), ChainCut.words p q u =
+    (q + t - 1).choose t * t.factorial * q ^ Fintype.card (ChainCut.Away p)
+'ChainCut.volume' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainCut.average {t : ℕ} {A : Type} [Fintype A] (w f : Equiv.Perm (ChainCut.Point t A) → ℕ)
+  (hw : ChainCut.Invariant w) :
+  ∑ p : Equiv.Perm (ChainCut.Point t A), w p * ∑ u : Equiv.Perm (Fin t), f (ChainCut.shifted p u) =
+    t.factorial * ∑ p : Equiv.Perm (ChainCut.Point t A), w p * f p
+'ChainCut.average' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainCut.invariant_bound {t q : ℕ} {A : Type} [Fintype A] (w : Equiv.Perm (ChainCut.Point t A) → ℕ)
+  (hw : ChainCut.Invariant w) (a : Multiset (Fin q)) :
+  (q + t - 1).choose t * ∑ p : Equiv.Perm (ChainCut.Point t A), w p * ChainCut.prescribed p a ≤
+    ∑ p : Equiv.Perm (ChainCut.Point t A), w p * ChainCut.fixed p q
+'ChainCut.invariant_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainTransfer.view_shift {S A : Type} {t : ℕ} (e : ChainCut.Point t A ≃ S) (v g : Equiv.Perm S)
+  (u : Equiv.Perm (Fin t)) :
+  ChainTransfer.view e v (g * ChainTransfer.inside e u) = ChainCut.shifted (ChainTransfer.view e v g) u
+'ChainTransfer.view_shift' depends on axioms: [propext, Quot.sound]
+ChainTransfer.reindex {D S A : Type} {t : ℕ} {a c : D → Equiv.Perm S} (l : ChainSchedules.Law a c)
+  (e : ChainCut.Point t A ≃ S) (v : Equiv.Perm S) [Finite D] (h : ChainTransfer.Closed l e) (u : Equiv.Perm (Fin t)) :
+  ∃ f,
+    ∀ (d : D),
+      (l.split (f d)).2 = (l.split d).2 ∧
+        ChainTransfer.sample a c e v (f d) = ChainCut.shifted (ChainTransfer.sample a c e v d) u
+'ChainTransfer.reindex' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainTransfer.average {D S A : Type} {t : ℕ} {a c : D → Equiv.Perm S} (l : ChainSchedules.Law a c)
+  (e : ChainCut.Point t A ≃ S) (v : Equiv.Perm S) [Fintype D] (h : ChainTransfer.Closed l e) (w : l.Rest → ℕ)
+  (f : Equiv.Perm (ChainCut.Point t A) → ℕ) :
+  ∑ d : D, w (l.split d).2 * ∑ u : Equiv.Perm (Fin t), f (ChainCut.shifted (ChainTransfer.sample a c e v d) u) =
+    t.factorial * ∑ d : D, w (l.split d).2 * f (ChainTransfer.sample a c e v d)
+'ChainTransfer.average' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainTransfer.from_law {D S A : Type} {t q : ℕ} {a c : D → Equiv.Perm S} (l : ChainSchedules.Law a c)
+  (e : ChainCut.Point t A ≃ S) (v : Equiv.Perm S) [Fintype D] [Fintype A] (h : ChainTransfer.Closed l e)
+  (w : l.Rest → ℕ) (target : Multiset (Fin q)) :
+  (q + t - 1).choose t * ∑ d : D, w (l.split d).2 * ChainCut.prescribed (ChainTransfer.sample a c e v d) target ≤
+    ∑ d : D, w (l.split d).2 * ChainCut.fixed (ChainTransfer.sample a c e v d) q
+'ChainTransfer.from_law' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainTransfer.within_mul {b : ℕ} (s : ChainSchedules.Tree) (i j : ChainSchedules.Plan b s)
+  (u v : Equiv.Perm (ChainSchedules.Slot s)) (hu : ChainSchedules.Within s i j u) (hv : ChainSchedules.Within s i j v) :
+  ChainSchedules.Within s i j (u * v)
+'ChainTransfer.within_mul' depends on axioms: [propext, Quot.sound]
+ChainTransfer.unit_within {b : ℕ} (s : ChainSchedules.Tree) (i j : ChainSchedules.Plan b s) :
+  ChainSchedules.Within s i j 1
+'ChainTransfer.unit_within' depends on axioms: [propext, Quot.sound]
+ChainTransfer.available {b b' : ℕ} (s s' : ChainSchedules.Tree) (i j : ChainSchedules.Plan b s)
+  (i' j' : ChainSchedules.Plan b' s') (m : ℕ)
+  (d : ChainTransfer.Room m (ChainTransfer.parallel (ChainSchedules.Within s i j) (ChainSchedules.Within s' i' j'))) :
+  ChainTransfer.Closed (ChainTransfer.both s s' i j i' j') d.chart
+'ChainTransfer.available' depends on axioms: [propext, Quot.sound]
+ChainTransfer.schedules {q b b' : ℕ} (s s' : ChainSchedules.Tree) (i j : ChainSchedules.Plan b s)
+  (i' j' : ChainSchedules.Plan b' s') [Fintype (ChainSchedules.Slot s ⊕ ChainSchedules.Slot s')]
+  [Fintype (ChainSchedules.Tape b s × ChainSchedules.Tape b' s')]
+  (v : Equiv.Perm (ChainSchedules.Slot s ⊕ ChainSchedules.Slot s')) (target : Multiset (Fin q))
+  (w : (ChainTransfer.both s s' i j i' j').Rest → ℕ) :
+  (q + max (ChainTransfer.largest s i j) (ChainTransfer.largest s' i' j') - 1).choose
+        (max (ChainTransfer.largest s i j) (ChainTransfer.largest s' i' j')) *
+      ∑ d : ChainSchedules.Tape b s × ChainSchedules.Tape b' s',
+        w ((ChainTransfer.both s s' i j i' j').split d).2 *
+          ChainTransfer.oneType (ChainTransfer.rounds s s' i j i' j' v d) target ≤
+    ∑ d : ChainSchedules.Tape b s × ChainSchedules.Tape b' s',
+      w ((ChainTransfer.both s s' i j i' j').split d).2 *
+        ChainTransfer.allWords (ChainTransfer.rounds s s' i j i' j' v d) q
+'ChainTransfer.schedules' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainTransfer.unweighted {q b b' : ℕ} (s s' : ChainSchedules.Tree) (i j : ChainSchedules.Plan b s)
+  (i' j' : ChainSchedules.Plan b' s') [Fintype (ChainSchedules.Slot s ⊕ ChainSchedules.Slot s')]
+  [Fintype (ChainSchedules.Tape b s × ChainSchedules.Tape b' s')]
+  (v : Equiv.Perm (ChainSchedules.Slot s ⊕ ChainSchedules.Slot s')) (target : Multiset (Fin q)) :
+  (q + max (ChainTransfer.largest s i j) (ChainTransfer.largest s' i' j') - 1).choose
+        (max (ChainTransfer.largest s i j) (ChainTransfer.largest s' i' j')) *
+      ∑ d : ChainSchedules.Tape b s × ChainSchedules.Tape b' s',
+        ChainTransfer.oneType (ChainTransfer.rounds s s' i j i' j' v d) target ≤
+    ∑ d : ChainSchedules.Tape b s × ChainSchedules.Tape b' s',
+      ChainTransfer.allWords (ChainTransfer.rounds s s' i j i' j' v d) q
+'ChainTransfer.unweighted' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainTransfer.cap {b : ℕ} (s : ChainSchedules.Tree) (i j : ChainSchedules.Plan b s) :
+  Nat.card (ChainSchedules.Slot s) ≤ ChainTransfer.stops (ChainSchedules.cuts s i j) * ChainTransfer.largest s i j
+'ChainTransfer.cap' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainTransfer.total_slots {b b' : ℕ} (s s' : ChainSchedules.Tree) (i j : ChainSchedules.Plan b s)
+  (i' j' : ChainSchedules.Plan b' s') :
+  Nat.card (ChainSchedules.Slot s ⊕ ChainSchedules.Slot s') ≤
+    (ChainTransfer.stops (ChainSchedules.cuts s i j) + ChainTransfer.stops (ChainSchedules.cuts s' i' j')) *
+      max (ChainTransfer.largest s i j) (ChainTransfer.largest s' i' j')
+'ChainTransfer.total_slots' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainTransfer.flip_all {S : Type} (v g : Equiv.Perm S) (q : ℕ) :
+  ChainTransfer.allWords (Equiv.trans g v) q = ChainTransfer.allWords (Equiv.trans v g) q
+'ChainTransfer.flip_all' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainTransfer.flip_one {S : Type} {q : ℕ} (v : Equiv.Perm S) [Fintype S] (g : Equiv.Perm S)
+  (target : Multiset (Fin q)) :
+  ChainTransfer.oneType (Equiv.trans g v) target = ChainTransfer.oneType (Equiv.trans v g) target
+'ChainTransfer.flip_one' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainCover.perm_hist {S : Type} [Fintype S] {q : ℕ} (x : S → Fin q) (u : Equiv.Perm S) :
+  ChainCover.hist (x ∘ ⇑u) = ChainCover.hist x
+'ChainCover.perm_hist' depends on axioms: [propext, Quot.sound]
+ChainCover.sizes {S : Type} [Fintype S] {q : ℕ} (x y : S → Fin q) (e : ChainCover.hist x = ChainCover.hist y) :
+  ChainWords.size x = ChainWords.size y
+'ChainCover.sizes' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainCover.mass_pos {S : Type} {q : ℕ} (x : S → Fin q) : 0 < ChainCover.mass x
+'ChainCover.mass_pos' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainCover.count {S : Type} [Fintype S] {q : ℕ} (x y : S → Fin q) (e : ChainCover.hist x = ChainCover.hist y) :
+  (∑ u : Equiv.Perm S, if ∀ (z : S), y (u z) = x z then 1 else 0) = ChainCover.mass y
+'ChainCover.count' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainCover.single {S : Type} [Fintype S] {q : ℕ} (x y : S → Fin q) (h : ChainCover.hist x = ChainCover.hist y)
+  (g u : Equiv.Perm S) : (∑ v : Equiv.Perm S, if ChainCover.hit x y g u v then 1 else 0) = ChainCover.mass y
+'ChainCover.single' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainCover.joint {S : Type} {q : ℕ} (x y : S → Fin q) (g j u v : Equiv.Perm S) :
+  ChainCover.hit x y g u v ∧ ChainCover.hit x y j u v ↔ ChainCover.hit x y g u v ∧ ChainCover.fixed (x ∘ ⇑u) (g⁻¹ * j)
+'ChainCover.joint' depends on axioms: [Quot.sound]
+ChainCover.lifted {S : Type} [Fintype S] {q : ℕ} (x : S → Fin q) (g : Equiv.Perm S) :
+  (∑ u : Equiv.Perm S, if ChainCover.fixed (x ∘ ⇑u) g then 1 else 0) =
+    ChainTransfer.oneType g (ChainCover.hist x) * ChainCover.mass x
+'ChainCover.lifted' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainCover.double {S : Type} [Fintype S] {q : ℕ} (x y : S → Fin q) (e : ChainCover.hist x = ChainCover.hist y)
+  (g j : Equiv.Perm S) :
+  (∑ u : Equiv.Perm S, ∑ v : Equiv.Perm S, if ChainCover.hit x y g u v ∧ ChainCover.hit x y j u v then 1 else 0) =
+    ChainTransfer.oneType (g⁻¹ * j) (ChainCover.hist x) * ChainCover.mass x * ChainCover.mass y
+'ChainCover.double' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainCover.first {S D P : Type} [Fintype S] [Fintype D] [Fintype P] {q : ℕ} (g : D → P → Equiv.Perm S) (x y : S → Fin q)
+  (e : ChainCover.hist x = ChainCover.hist y) :
+  ∑ t : ChainCover.Trial D S, ChainCover.score g x y t =
+    Fintype.card D * (Fintype.card P * (Fintype.card (Equiv.Perm S) * ChainCover.mass y))
+'ChainCover.first' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainCover.second {S D P : Type} [Fintype S] [Fintype D] [Fintype P] {q : ℕ} (g : D → P → Equiv.Perm S)
+  (x y : S → Fin q) (e : ChainCover.hist x = ChainCover.hist y) :
+  ∑ t : ChainCover.Trial D S, ChainCover.score g x y t ^ 2 =
+    ChainCover.moment g (ChainCover.hist x) * ChainCover.mass x * ChainCover.mass y
+'ChainCover.second' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainCover.cs {T : Type} [Fintype T] (f : T → ℕ) : (∑ t : T, f t) ^ 2 ≤ (ChainCover.successes f).card * ∑ t : T, f t ^ 2
+'ChainCover.cs' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainCover.fraction {S D P : Type} [Fintype S] [Fintype D] [Fintype P] {q : ℕ} [Nonempty D] [Nonempty P]
+  (g : D → P → Equiv.Perm S) (x y : S → Fin q) (e : ChainCover.hist x = ChainCover.hist y) (C : ℕ)
+  (bd : ChainCover.moment g (ChainCover.hist x) ≤ C * (Fintype.card D * Fintype.card P ^ 2)) :
+  Fintype.card (ChainCover.Trial D S) ≤ (ChainCover.successes (ChainCover.score g x y)).card * C
+'ChainCover.fraction' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainCover.subset {T A : Type} [Fintype T] (ok : A → T → Prop) (r : Finset A) (s : Finset T) :
+  ChainCover.remains ok r s ⊆ r
+'ChainCover.subset' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainCover.merge {T A : Type} [Fintype T] (ok : A → T → Prop) (r : Finset A) (s b : Finset T) :
+  ChainCover.remains ok r (s ∪ b) = ChainCover.remains ok (ChainCover.remains ok r s) b
+'ChainCover.merge' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainCover.choose {T A : Type} [Fintype T] (ok : A → T → Prop) [Nonempty T] (C : ℕ) (r : Finset A)
+  (bd : ∀ a ∈ r, Fintype.card T ≤ (Finset.filter (ok a) Finset.univ).card * C) :
+  ∃ t, r.card ≤ (Finset.filter (fun a => ok a t) r).card * C
+'ChainCover.choose' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainCover.block {T A : Type} [Fintype T] (ok : A → T → Prop) [Nonempty T] (C k : ℕ) (r : Finset A)
+  (bd : ∀ a ∈ r, Fintype.card T ≤ (Finset.filter (ok a) Finset.univ).card * C) :
+  ∃ s, s.card ≤ k ∧ (ChainCover.remains ok r s).card * (C + k) ≤ r.card * C
+'ChainCover.block' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainCover.amplify {T A : Type} [Fintype T] (ok : A → T → Prop) [Nonempty T] (C : ℕ) (pos : 0 < C) (k : ℕ)
+  (r : Finset A) (bd : ∀ a ∈ r, Fintype.card T ≤ (Finset.filter (ok a) Finset.univ).card * C) :
+  ∃ s, s.card ≤ k * C ∧ (ChainCover.remains ok r s).card * 2 ^ k ≤ r.card
+'ChainCover.amplify' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainCover.cover {T A : Type} [Fintype T] (ok : A → T → Prop) [Nonempty T] (C : ℕ) (pos : 0 < C) (k : ℕ) (r : Finset A)
+  (bd : ∀ a ∈ r, Fintype.card T ≤ (Finset.filter (ok a) Finset.univ).card * C) (count : r.card < 2 ^ k) :
+  ∃ s, s.card ≤ k * C ∧ ∀ a ∈ r, ∃ t ∈ s, ok a t
+'ChainCover.cover' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainCover.simultaneous {S D P : Type} [Fintype S] [Fintype D] [Fintype P] {q : ℕ} [Nonempty D] [Nonempty P]
+  (g : D → P → Equiv.Perm S) (C k : ℕ) (pos : 0 < C) (count : q ^ (2 * Fintype.card S) < 2 ^ k)
+  (bd : ∀ (x : S → Fin q), ChainCover.moment g (ChainCover.hist x) ≤ C * (Fintype.card D * Fintype.card P ^ 2)) :
+  ∃ s,
+    s.card ≤ k * C ∧
+      ∀ (x y : S → Fin q),
+        ChainCover.hist x = ChainCover.hist y → ∃ t ∈ s, ∃ i, ChainCover.hit x y (g t.1 i) t.2.1 t.2.2
+'ChainCover.simultaneous' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainCover.length {S : Type} [Fintype S] {d : ℕ} (e : S ≃ Fin d) (n : ℕ) (h : n ≤ d) : (ChainCover.initial e n).card = n
+'ChainCover.length' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainCover.prefix_size {S : Type} [Fintype S] {d : ℕ} (e : S ≃ Fin d) (u v : Equiv.Perm S) (n : ℕ) (h : n ≤ 2 * d) :
+  (ChainCover.cut e u v n).card = n
+'ChainCover.prefix_size' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainCover.prefix_mono {S : Type} [Fintype S] {d : ℕ} (e : S ≃ Fin d) (u v : Equiv.Perm S) {n m : ℕ} (h : n ≤ m) :
+  ChainCover.cut e u v n ⊆ ChainCover.cut e u v m
+'ChainCover.prefix_mono' depends on axioms: [propext, Quot.sound]
+ChainCover.assemble {S D P : Type} [Fintype S] [Fintype D] [Fintype P] {q d : ℕ} (e : S ≃ Fin d) [Nonempty D]
+  [Nonempty P] (g : D → P → Equiv.Perm S) (C k B : ℕ) (pos : 0 < C) (cnt : q ^ (2 * Fintype.card S) < 2 ^ k)
+  (bd : ∀ (x : S → Fin q), ChainCover.moment g (ChainCover.hist x) ≤ C * (Fintype.card D * Fintype.card P ^ 2))
+  (width : ∀ (t : ChainCover.Trial D S), ∀ n ≤ 2 * d, (ChainCover.panel e g t n).card ≤ B) :
+  ∃ F,
+    F.card ≤ k * C * ((2 * d + 1) * B) ∧
+      ∀ (x y : S → Fin q),
+        ChainCover.hist x = ChainCover.hist y →
+          ∃ u v, (∀ (z : S), y (v z) = x (u z)) ∧ ∀ n ≤ 2 * d, ChainCover.cut e u v n ∈ F
+'ChainCover.assemble' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainCover.binary {S D P : Type} [Fintype S] [Fintype D] [Fintype P] {d : ℕ} (e : S ≃ Fin d) [Nonempty D] [Nonempty P]
+  (g : D → P → Equiv.Perm S) (C B : ℕ) (pos : 0 < C)
+  (bd : ∀ (x : S → Fin 2), ChainCover.moment g (ChainCover.hist x) ≤ C * (Fintype.card D * Fintype.card P ^ 2))
+  (width : ∀ (t : ChainCover.Trial D S), ∀ n ≤ 2 * d, (ChainCover.panel e g t n).card ≤ B) :
+  ∃ F,
+    F.card ≤ (2 * d + 1) * C * ((2 * d + 1) * B) ∧
+      ∀ (x y : S → Fin 2),
+        ChainCover.hist x = ChainCover.hist y →
+          ∃ u v,
+            (∀ (z : S), y (v z) = x (u z)) ∧
+              Monotone (ChainCover.cut e u v) ∧
+                ∀ n ≤ 2 * d, ChainCover.cut e u v n ∈ F ∧ (ChainCover.cut e u v n).card = n
+'ChainCover.binary' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainSides.early (l r : ChainSchedules.Tree) (n : ℕ) (h : n ≤ ChainSides.width l)
+  (u : Equiv.Perm (ChainSchedules.Slot l)) (v : Equiv.Perm (ChainSchedules.Slot r)) :
+  ⇑(u.sumCongr v) '' ChainSides.front (l.fork r) n = Sum.inl '' (⇑u '' ChainSides.front l n)
+'ChainSides.early' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainSides.late (l r : ChainSchedules.Tree) (n : ℕ) (h : ChainSides.width l ≤ n)
+  (u : Equiv.Perm (ChainSchedules.Slot l)) (v : Equiv.Perm (ChainSchedules.Slot r)) :
+  ⇑(u.sumCongr v) '' ChainSides.front (l.fork r) n =
+    Set.range Sum.inl ∪ Sum.inr '' (⇑v '' ChainSides.front r (n - ChainSides.width l))
+'ChainSides.late' depends on axioms: [propext, Quot.sound]
+ChainSides.budget {b : ℕ} (hb : 0 < b) (t : ChainSchedules.Tree) (h : ℕ) (ht : ChainSides.small t h)
+  (a : ChainSides.Book b t) (n : ℕ) :
+  ∃ F, F.card ≤ 8 * b ^ h ∧ ∀ (i : ChainSides.Route b t), ⇑(ChainSides.play t a i) '' ChainSides.front t n ∈ F
+'ChainSides.budget' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainSides.front_axis {S : Type} {d : ℕ} [Fintype S] (e : S ≃ Fin d) (t : ChainSchedules.Tree)
+  (h : ChainSides.width t = d) (n : ℕ) :
+  ⇑(ChainSides.axis e t h).symm '' ↑(ChainCover.initial e n) = ChainSides.front t n
+'ChainSides.front_axis' depends on axioms: [propext, Quot.sound]
+ChainSides.presentations {S : Type} {b d : ℕ} [Fintype S] (e : S ≃ Fin d) (t : ChainSchedules.Tree)
+  (h : ChainSides.width t = d) (a : ChainSides.Book b t) (n k : ℕ) (hb : 0 < b) (ht : ChainSides.small t k)
+  (u : Equiv.Perm S) :
+  ∃ F,
+    F.card ≤ 8 * b ^ k ∧
+      ∀ (i : ChainSides.Route b t),
+        Finset.map (Equiv.trans (ChainSides.lay e t h a i) u).toEmbedding (ChainCover.initial e n) ∈ F
+'ChainSides.presentations' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainSides.simultaneous_orders {S D P : Type} {q : ℕ} [Fintype S] [Fintype D] [Fintype P] [Nonempty D] [Nonempty P]
+  (A B : D → P → Equiv.Perm S) (C k : ℕ) (pos : 0 < C) (cnt : q ^ (2 * Fintype.card S) < 2 ^ k)
+  (bd :
+    ∀ (x : S → Fin q),
+      ChainCover.moment (ChainSides.paired A B) (ChainCover.hist x) ≤ C * (Fintype.card D * Fintype.card P ^ 2)) :
+  ∃ ts,
+    ts.card ≤ k * C ∧
+      ∀ (x y : S → Fin q),
+        ChainCover.hist x = ChainCover.hist y →
+          ∃ t ∈ ts, ∃ i, ∀ (z : S), y (t.2.2 ((B t.1 i) z)) = x (t.2.1 ((A t.1 i) z))
+'ChainSides.simultaneous_orders' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainSides.family {S D P : Type} {d q : ℕ} [Fintype S] [Fintype D] [Fintype P] (e : S ≃ Fin d) [Nonempty D] [Nonempty P]
+  (A B : D → P → Equiv.Perm S) (C k U V : ℕ) (pos : 0 < C) (cnt : q ^ (2 * Fintype.card S) < 2 ^ k)
+  (bd :
+    ∀ (x : S → Fin q),
+      ChainCover.moment (ChainSides.paired A B) (ChainCover.hist x) ≤ C * (Fintype.card D * Fintype.card P ^ 2))
+  (left :
+    ∀ (a : D) (n : ℕ) (u : Equiv.Perm S),
+      ∃ F, F.card ≤ U ∧ ∀ (i : P), Finset.map (Equiv.trans (A a i) u).toEmbedding (ChainCover.initial e n) ∈ F)
+  (right :
+    ∀ (a : D) (n : ℕ) (v : Equiv.Perm S),
+      ∃ F, F.card ≤ V ∧ ∀ (i : P), Finset.map (Equiv.trans (B a i) v).toEmbedding (ChainCover.initial e n) ∈ F) :
+  ∃ F,
+    F.card ≤ k * C * ((2 * d + 1) * (U * V)) ∧
+      ∀ (x y : S → Fin q),
+        ChainCover.hist x = ChainCover.hist y →
+          ∃ u v,
+            (∀ (z : S), y (v z) = x (u z)) ∧
+              Monotone (ChainCover.cut e u v) ∧
+                ∀ n ≤ 2 * d, ChainCover.cut e u v n ∈ F ∧ (ChainCover.cut e u v n).card = n
+'ChainSides.family' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainSides.rotate {S : Type} {q : ℕ} [Fintype S] (a b c f : Equiv.Perm S) (h : Multiset (Fin q)) :
+  ChainTransfer.oneType (((Equiv.symm a).trans b)⁻¹ * (Equiv.symm c).trans f) h =
+    ChainTransfer.oneType (c⁻¹ * a * (b⁻¹ * f)) h
+'ChainSides.rotate' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainSides.exchange_fixed {S : Type} {q : ℕ} (u v : Equiv.Perm S) (x : S → Fin q) :
+  ChainCover.fixed (ChainSides.doubled u x) (ChainSides.exchange u v) ↔ ChainCover.fixed x (u * v)
+'ChainSides.exchange_fixed' depends on axioms: [propext, Quot.sound]
+ChainSides.exchange_hist {S : Type} {q : ℕ} [Fintype S] (u : Equiv.Perm S) (x : S → Fin q) :
+  ChainCover.hist (ChainSides.doubled u x) = ChainCover.hist x + ChainCover.hist x
+'ChainSides.exchange_hist' depends on axioms: [propext, Quot.sound]
+ChainSides.doubled_inj {S : Type} {q : ℕ} (u : Equiv.Perm S) : Function.Injective (ChainSides.doubled u)
+'ChainSides.doubled_inj' depends on axioms: [Quot.sound]
+ChainSides.lift_type {S : Type} {q : ℕ} [Fintype S] (u v : Equiv.Perm S) (h : Multiset (Fin q)) :
+  ChainTransfer.oneType (u * v) h ≤ ChainTransfer.oneType (ChainSides.exchange u v) (h + h)
+'ChainSides.lift_type' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainSides.total {S : Type} (u v : Equiv.Perm S) (q : ℕ) :
+  ChainTransfer.allWords (ChainSides.exchange u v) q = ChainTransfer.allWords (u * v) q
+'ChainSides.total' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainSides.binary_family {S D P : Type} {d : ℕ} [Fintype S] [Fintype D] [Fintype P] [Nonempty D] [Nonempty P]
+  (e : S ≃ Fin d) (l r : ChainSchedules.Tree) (hl : ChainSides.width l = d) (hr : ChainSides.width r = d) (h : ℕ)
+  (sl : ChainSides.small l h) (sr : ChainSides.small r (h + 1)) (a : D → ChainSides.Book 7 l)
+  (b' : D → ChainSides.Book 8 r) (p : P → ChainSides.Route 7 l) (p' : P → ChainSides.Route 8 r)
+  (bd :
+    ∀ (x : S → Fin 2),
+      ChainCover.moment
+          (ChainSides.paired (fun o i => ChainSides.lay e l hl (a o) (p i)) fun o i =>
+            ChainSides.lay e r hr (b' o) (p' i))
+          (ChainCover.hist x) ≤
+        10 * (Fintype.card D * Fintype.card P ^ 2)) :
+  ∃ F,
+    F.card ≤ 5120 * (2 * d + 1) ^ 2 * 56 ^ h ∧
+      ∀ (x y : S → Fin 2),
+        ChainCover.hist x = ChainCover.hist y →
+          ∃ u v,
+            (∀ (z : S), y (v z) = x (u z)) ∧
+              Monotone (ChainCover.cut e u v) ∧
+                ∀ n ≤ 2 * d, ChainCover.cut e u v n ∈ F ∧ (ChainCover.cut e u v n).card = n
+'ChainSides.binary_family' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainMean.npos (b : ℕ) (t : ChainSchedules.Tree) : 0 ≤ ChainMean.N b t
+'ChainMean.npos' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainMean.fork_size (b : ℕ) (l r : ChainSchedules.Tree) :
+  ChainMean.N b (l.fork r) = ↑b ^ 2 * (ChainMean.N b l * ChainMean.N b r)
+'ChainMean.fork_size' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainMean.diag (b : ℕ) (f : ℝ) : (∑ i : Fin b × Fin b, if i.1 = i.2 then f else 1) = ↑b * (↑b - 1) + ↑b * f
+'ChainMean.diag' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainMean.step (b : ℕ) (l r : ChainSchedules.Tree) (w : ChainSchedules.Cuts → ℝ) (hw : w ChainSchedules.Cuts.stop = 1) :
+  ChainMean.total b (l.fork r) w =
+    ↑b * (↑b - 1) * (ChainMean.N b l * ChainMean.N b r) +
+      ↑b *
+        ∑ x : ChainMean.Pair b l,
+          ∑ y : ChainMean.Pair b r, w ((ChainSchedules.cuts l x.1 x.2).pair (ChainSchedules.cuts r y.1 y.2))
+'ChainMean.step' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainMean.price_pos (c : ℝ) (hc : 0 ≤ c) (x : ChainSchedules.Cuts) : 0 ≤ ChainMean.price c x
+'ChainMean.price_pos' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainMean.cost (b : ℕ) (l r : ChainSchedules.Tree) (c : ℝ) :
+  ChainMean.total b (l.fork r) (ChainMean.price c) =
+    ↑b * (↑b - 1) * (ChainMean.N b l * ChainMean.N b r) +
+      ↑b * (c * ChainMean.total b l (ChainMean.price c) * ChainMean.total b r (ChainMean.price c))
+'ChainMean.cost' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainMean.charged (b : ℕ) (l r : ChainSchedules.Tree) (c : ℝ) :
+  ChainMean.total b (l.fork r) (ChainMean.fee c) =
+    ↑b * (↑b - 1) * (ChainMean.N b l * ChainMean.N b r) +
+      ↑b *
+        (c *
+          (ChainMean.total b l (ChainMean.fee c) * ChainMean.total b r (ChainMean.price c) +
+            ChainMean.total b l (ChainMean.price c) * ChainMean.total b r (ChainMean.fee c)))
+'ChainMean.charged' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainMean.terminal (b n : ℕ) (w : ChainSchedules.Cuts → ℝ) (hw : w ChainSchedules.Cuts.stop = 1) :
+  ChainMean.total b (ChainSchedules.Tree.tip n) w = ChainMean.N b (ChainSchedules.Tree.tip n)
+'ChainMean.terminal' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainMean.estimate (b : ℕ) (c u v : ℝ) (hc : 0 ≤ c) (hu : 1 ≤ u) (hv : 1 ≤ v) (a : ↑b - 1 + c * u * u ≤ ↑b * u)
+  (a' : ↑b - 1 + c * (v * u + u * v) ≤ ↑b * v) (t : ChainSchedules.Tree) :
+  ChainMean.total b t (ChainMean.price c) ≤ u * ChainMean.N b t ∧
+    ChainMean.total b t (ChainMean.fee c) ≤ v * ChainMean.N b t
+'ChainMean.estimate' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainMean.average (l r : ChainSchedules.Tree) :
+  ChainMean.total 7 l (ChainMean.fee 2) * ChainMean.total 8 r (ChainMean.price (9 / 4)) ≤
+    10 * (ChainMean.N 7 l * ChainMean.N 8 r)
+'ChainMean.average' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainMean.local_bound (l r : ChainSchedules.Tree) [Fintype (ChainSchedules.Slot l ⊕ ChainSchedules.Slot r)]
+  [Fintype (ChainSchedules.Tape 7 l × ChainSchedules.Tape 8 r)]
+  (v : Equiv.Perm (ChainSchedules.Slot l ⊕ ChainSchedules.Slot r)) (h : Multiset (Fin 2)) (x : ChainMean.Pair 7 l)
+  (y : ChainMean.Pair 8 r) (n : ℝ)
+  (tree :
+    ChainMean.unrestricted l r v x y ≤
+      (↑(Nat.card (ChainSchedules.Slot l)) + 1) * n * ChainMean.price 2 (ChainSchedules.cuts l x.1 x.2) *
+        ChainMean.price (9 / 4) (ChainSchedules.cuts r y.1 y.2)) :
+  ChainMean.byType l r v h x y ≤
+    n * ChainMean.fee 2 (ChainSchedules.cuts l x.1 x.2) * ChainMean.price (9 / 4) (ChainSchedules.cuts r y.1 y.2)
+'ChainMean.local_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainMean.bound (l r : ChainSchedules.Tree) [Fintype (ChainSchedules.Slot l ⊕ ChainSchedules.Slot r)]
+  [Fintype (ChainSchedules.Tape 7 l × ChainSchedules.Tape 8 r)]
+  (v : Equiv.Perm (ChainSchedules.Slot l ⊕ ChainSchedules.Slot r)) (h : Multiset (Fin 2)) (n : ℝ) (hn : 0 ≤ n)
+  (tree :
+    ∀ (x : ChainMean.Pair 7 l) (y : ChainMean.Pair 8 r),
+      ChainMean.unrestricted l r v x y ≤
+        (↑(Nat.card (ChainSchedules.Slot l)) + 1) * n * ChainMean.price 2 (ChainSchedules.cuts l x.1 x.2) *
+          ChainMean.price (9 / 4) (ChainSchedules.cuts r y.1 y.2)) :
+  ∑ x : ChainMean.Pair 7 l, ∑ y : ChainMean.Pair 8 r, ChainMean.byType l r v h x y ≤
+    n * (10 * (ChainMean.N 7 l * ChainMean.N 8 r))
+'ChainMean.bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainMean.crop_first (a b r H : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) (hr : 0 ≤ r) (al : a ≤ H) (bl : b ≤ H)
+  (near : min a (H / 3) ≤ r) : (a + 1) * (r + b + 1) ≤ 2 * (r + 1) * (a + b + 1)
+'ChainMean.crop_first' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainMean.crop_second (a b s H : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) (hs : 0 ≤ s) (al : 3 * a ≤ H) (bl : b ≤ H)
+  (near : min b (2 * H / 3) ≤ s) : 8 * (b + 1) * (a + s + 1) ≤ 9 * (s + 1) * (a + b + 1)
+'ChainMean.crop_second' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainMean.crop_joint (a b r s H : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) (hr : 0 ≤ r) (hs : 0 ≤ s) (al : a ≤ H) (bl : b ≤ H)
+  (ar : min a (H / 3) ≤ r) (bs : min b (2 * H / 3) ≤ s) :
+  4 * (a + 1) * (b + 1) * (r + s + 1) ≤ 9 * (a + b + 1) * (r + 1) * (s + 1)
+'ChainMean.crop_joint' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainDraw.read_deck {b : ℕ} (s : Bool) (t : ChainSchedules.Tree) (a : ChainSides.Book b t) (x y : ChainDraw.Deck b t)
+  (p : ChainSchedules.Plan b t) :
+  ChainSchedules.order s t p ((ChainDraw.merge b t) (a, x, y)) =
+    ChainSides.play t a (ChainDraw.route t p (if s = true then y else x))
+'ChainDraw.read_deck' depends on axioms: [propext, Quot.sound]
+ChainDraw.transport {A B : Type} [Fintype A] [Fintype B] (e : A ≃ B) (u : Equiv.Perm A) (v : Equiv.Perm B)
+  (comm : ∀ (a : A), e (u a) = v (e a)) (h : Multiset (Fin 2)) : ChainTransfer.oneType v h = ChainTransfer.oneType u h
+'ChainDraw.transport' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainDraw.compare {d : ℕ} (l r : ChainSchedules.Tree) (hl : ChainSides.width l = d) (hr : ChainSides.width r = d)
+  [Fintype (ChainSchedules.Slot l ⊕ ChainSchedules.Slot r)] (a : ChainDraw.D l r) (i j : ChainDraw.P l r)
+  (h : Multiset (Fin 2)) :
+  ChainTransfer.oneType ((ChainDraw.matchPerm l r hl hr a i)⁻¹ * ChainDraw.matchPerm l r hl hr a j) h ≤
+    ChainTransfer.oneType (ChainDraw.measured l r hl hr ((ChainDraw.put l r) (a, i, j))) (h + h)
+'ChainDraw.compare' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainDraw.moment_bound {d : ℕ} (l r : ChainSchedules.Tree) (hl : ChainSides.width l = d) (hr : ChainSides.width r = d)
+  [Fintype (ChainSchedules.Slot l ⊕ ChainSchedules.Slot r)]
+  [Fintype (ChainSchedules.Tape 7 l × ChainSchedules.Tape 8 r)] [Fintype (ChainDraw.D l r)] [Fintype (ChainDraw.P l r)]
+  (good : ChainDraw.GridEstimate l r hl hr) (h : Multiset (Fin 2)) :
+  ChainCover.moment (ChainDraw.matchPerm l r hl hr) h ≤
+    10 * (Fintype.card (ChainDraw.D l r) * Fintype.card (ChainDraw.P l r) ^ 2)
+'ChainDraw.moment_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainDraw.plans_pos {b : ℕ} (t : ChainSchedules.Tree) (hb : 0 < b) : Nonempty (ChainSchedules.Plan b t)
+'ChainDraw.plans_pos' depends on axioms: [Classical.choice]
+ChainDraw.build {d : ℕ} (l r : ChainSchedules.Tree) (hl : ChainSides.width l = d) (hr : ChainSides.width r = d)
+  [Fintype (ChainSchedules.Slot l ⊕ ChainSchedules.Slot r)]
+  [Fintype (ChainSchedules.Tape 7 l × ChainSchedules.Tape 8 r)] [Fintype (ChainDraw.D l r)] [Fintype (ChainDraw.P l r)]
+  (k : ℕ) (sl : ChainSides.small l k) (sr : ChainSides.small r (k + 1)) (good : ChainDraw.GridEstimate l r hl hr) :
+  ChainDraw.Promise d k
+'ChainDraw.build' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainGaps.left (C : ChainGaps.Marks) (i : ℕ) : (ChainGaps.lo C i = 0 ∨ ChainGaps.lo C i ∈ C) ∧ ChainGaps.lo C i ≤ i
+'ChainGaps.left' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainGaps.right {i d : ℕ} (C : ChainGaps.Marks) (a : i < d) :
+  (ChainGaps.hi d C i = d ∨ ChainGaps.hi d C i ∈ C) ∧ i < ChainGaps.hi d C i ∧ ChainGaps.hi d C i ≤ d
+'ChainGaps.right' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainGaps.lower {C : ChainGaps.Marks} {x i : ℕ} (a : x ∈ C) (b : x ≤ i) : x ≤ ChainGaps.lo C i
+'ChainGaps.lower' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainGaps.upper {C : ChainGaps.Marks} {x i d : ℕ} (a : x ∈ C) (b : i < x) : ChainGaps.hi d C i ≤ x
+'ChainGaps.upper' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainGaps.lt_next {C : ChainGaps.Marks} {i j d : ℕ} (a : i < d) (b : j < d) :
+  j < ChainGaps.hi d C i ↔ ChainGaps.lo C j ≤ i
+'ChainGaps.lt_next' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainGaps.fiber {C : ChainGaps.Marks} {i j d : ℕ} (a : i < d) (b : j < d) (z : i = 0 ∨ i ∈ C) :
+  ChainGaps.lo C j = i ↔ i ≤ j ∧ j < ChainGaps.hi d C i
+'ChainGaps.fiber' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainGaps.same (C : ChainGaps.Marks) (i j : ℕ) : ChainGaps.lo C i = ChainGaps.lo C j ↔ ∀ x ∈ C, x ≤ i ↔ x ≤ j
+'ChainGaps.same' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainGaps.lo_union (C D : ChainGaps.Marks) (i : ℕ) : ChainGaps.lo (C ∪ D) i = max (ChainGaps.lo C i) (ChainGaps.lo D i)
+'ChainGaps.lo_union' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainGaps.hi_union {i d : ℕ} (C D : ChainGaps.Marks) (a : i < d) :
+  ChainGaps.hi d (C ∪ D) i = min (ChainGaps.hi d C i) (ChainGaps.hi d D i)
+'ChainGaps.hi_union' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainGaps.mass_pos (d : ℕ) (C : ChainGaps.Marks) : 0 < ChainGaps.mass d C
+'ChainGaps.mass_pos' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainGaps.gain_pos (a b : ℕ) : 0 < ChainGaps.gain a b
+'ChainGaps.gain_pos' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainGaps.split {C : ChainGaps.Marks} {x d : ℕ} (h : 0 < x) (hd : x < d) (f : x ∉ C) :
+  ChainGaps.mass d (insert x C) = ChainGaps.mass d C * ChainGaps.gain (x - ChainGaps.lo C x) (ChainGaps.hi d C x - x)
+'ChainGaps.split' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainGaps.shift (d : ℕ) (C D : ChainGaps.Marks) (x : ℕ) (p : 0 < x) (q : x < d) (f : x ∉ C) (g : x ∉ D) (K : ℝ)
+  (b :
+    ChainGaps.gain (x - ChainGaps.lo C x) (ChainGaps.hi d C x - x) ≤
+      K * ChainGaps.gain (x - ChainGaps.lo (C ∪ D) x) (ChainGaps.hi d (C ∪ D) x - x)) :
+  ChainGaps.mass d (insert x C) * ChainGaps.mass d D / ChainGaps.mass d (insert x C ∪ D) ≤
+    K * (ChainGaps.mass d C * ChainGaps.mass d D / ChainGaps.mass d (C ∪ D))
+'ChainGaps.shift' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainGaps.first_cost {a b r H : ℕ} (ha : a ≤ H) (hb : b ≤ H) (hr : a ≤ r ∨ H ≤ 3 * r) :
+  ChainGaps.gain a b ≤ 2 * ChainGaps.gain r b
+'ChainGaps.first_cost' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainGaps.joint_cost {a b r s H : ℕ} (ha : a ≤ H) (hb : b ≤ H) (hr : a ≤ r ∨ H ≤ 3 * r) (hs : b ≤ s ∨ 2 * H ≤ 3 * s) :
+  ChainGaps.gain a b ≤ 9 / 4 * ChainGaps.gain r s
+'ChainGaps.joint_cost' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainGaps.gain_swap (a b : ℕ) : ChainGaps.gain a b = ChainGaps.gain b a
+'ChainGaps.gain_swap' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainScale.pos (k : ℕ) : 0 < ChainScale.H k
+'ChainScale.pos' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainScale.succ (k : ℕ) : ChainScale.H (k + 1) = ChainScale.H k * 2
+'ChainScale.succ' depends on axioms: [propext]
+ChainScale.divides {k j : ℕ} (e : k ≤ j) : ChainScale.H k ∣ ChainScale.H j
+'ChainScale.divides' depends on axioms: [propext]
+ChainScale.multiple {k x o : ℕ} (a : ChainScale.point o x k) : ChainScale.H k ∣ x + o
+'ChainScale.multiple' depends on axioms: [propext]
+ChainScale.odd {k x o : ℕ} (a : ChainScale.point o x k) : ¬ChainScale.H (k + 1) ∣ x + o
+'ChainScale.odd' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainScale.coarse_dvd {m k x o L R : ℕ} {C : ChainGaps.Marks} (b : ChainScale.grid m o L R C)
+  (c : ChainScale.coarse o k C) (a : x ∈ C) : ChainScale.H k ∣ x + o
+'ChainScale.coarse_dvd' depends on axioms: [propext, Quot.sound]
+ChainScale.erase {m k x o L R : ℕ} {C : ChainGaps.Marks} (a : ChainScale.grid m o L R C) (b : ChainScale.coarse o k C)
+  (e : ChainScale.point o x k) : ChainScale.grid m o L R (Finset.erase C x)
+'ChainScale.erase' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainScale.available {d m k x o : ℕ} {C : ChainGaps.Marks} (a : ChainScale.grid m o 0 d C) (b : x ∈ C)
+  (e : ChainScale.point o x k) :
+  x - ChainGaps.lo (Finset.erase C x) x ≤ ChainScale.H k ∧ ChainGaps.hi d (Finset.erase C x) x - x ≤ ChainScale.H k
+'ChainScale.available' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainScale.separate {d m x : ℕ} {C D : ChainGaps.Marks} (a : ChainScale.grid m 0 0 d C)
+  (b : ChainScale.grid m (2 ^ m) 0 d D) (h : x ∈ C) (e : x ∈ D) : False
+'ChainScale.separate' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainScale.distance {x y o w M : ℕ} (a : M ∣ x + o) (b : M ∣ y + w) (u : M ∣ 3 * o) (v : M ∣ 3 * w) : M ∣ 3 * (x - y)
+'ChainScale.distance' depends on axioms: [propext]
+ChainScale.cost {a b r s K : ℕ} (ha : a ≤ K) (hb : b ≤ K) (hr : 0 < r) (hs : 0 < s) (ar : r ≤ a) (bs : s ≤ b)
+  (r3 : r < a → K ∣ 3 * r) (s3 : s < b → K ∣ 3 * s) (step : ℕ) (st : step = 1 ∨ step = 2)
+  (sep : r < a → s < b → K * step ≤ r + s) : ChainGaps.gain a b ≤ (if step = 2 then 2 else 9 / 4) * ChainGaps.gain r s
+'ChainScale.cost' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainScale.charge {d m k x o w : ℕ} {C D : ChainGaps.Marks} (b : x ∈ C) (e : ChainScale.point o x k)
+  (a : ChainScale.grid m o 0 d C) (f : x ∉ D) (step : ℕ) (st : step = 1 ∨ step = 2)
+  (lat : ∀ y ∈ D, ChainScale.H k * step ∣ y + w) (u : ChainScale.H k ∣ 3 * o) (v : ChainScale.H k ∣ 3 * w) :
+  ChainGaps.mass d C * ChainGaps.mass d D / ChainGaps.mass d (C ∪ D) ≤
+    (if step = 2 then 2 else 9 / 4) *
+      (ChainGaps.mass d (Finset.erase C x) * ChainGaps.mass d D / ChainGaps.mass d (Finset.erase C x ∪ D))
+'ChainScale.charge' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainScale.empty (d : ℕ) : ChainGaps.mass d ∅ = ↑d + 1
+'ChainScale.empty' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainScale.product {d m : ℕ} {C D : ChainGaps.Marks} (a : ChainScale.grid m 0 0 d C)
+  (b : ChainScale.grid m (2 ^ m) 0 d D) :
+  ChainGaps.mass d C * ChainGaps.mass d D / ChainGaps.mass d (C ∪ D) ≤
+    (↑d + 1) * 2 ^ Finset.card C * (9 / 4) ^ Finset.card D
+'ChainScale.product' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainGrid.decompose {A B : Type} [Finite A] [Finite B] (u : Equiv.Perm (A ⊕ B))
+  (good : ∀ (z : A), ∃ y, u (Sum.inl z) = Sum.inl y) : ∃ v w, v.sumCongr w = u
+'ChainGrid.decompose' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainGrid.keep_fork {m L R o x : ℕ} {l r : ChainSchedules.Tree} {C D : ChainGaps.Marks} (a : ChainScale.grid m o L x C)
+  (c : ChainScale.grid m o x R D) (w : L + ChainSides.width l = x) (g : Equiv.Perm (ChainSchedules.Slot (l.fork r))) :
+  ChainGrid.keep L (insert x (C ∪ D)) (l.fork r) g ↔
+    ∃ u v, ChainGrid.keep L C l u ∧ ChainGrid.keep x D r v ∧ Equiv.sumCongr u v = g
+'ChainGrid.keep_fork' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainGrid.spacing {o x y j k : ℕ} (a : ChainScale.point o x k) (b : ChainScale.point o y j) (lt : x < y) :
+  min (ChainScale.H k) (ChainScale.H j) ≤ y - x
+'ChainGrid.spacing' depends on axioms: [propext, Quot.sound]
+ChainGrid.combine {m L R o x : ℕ} {C D : ChainGaps.Marks} (a : ChainScale.grid m o L x C)
+  (c : ChainScale.grid m o x R D) (p : L < x) (q : x < R) (k : ℕ) (km : k ≤ m) (e : ChainScale.point o x k)
+  (u : x ≤ L + ChainScale.H k) (v : R ≤ x + ChainScale.H k) : ChainScale.grid m o L R (insert x (C ∪ D))
+'ChainGrid.combine' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainGrid.fork_ok {m L R o x : ℕ} {l r : ChainSchedules.Tree} (a : ChainGrid.Fits m o L x l)
+  (b : ChainGrid.Fits m o x R r) (p : L < x) (q : x < R) (k : ℕ) (km : k ≤ m) (e : ChainScale.point o x k)
+  (u : x ≤ L + ChainScale.H k) (v : R ≤ x + ChainScale.H k) : ChainGrid.Fits m o L R (l.fork r)
+'ChainGrid.fork_ok' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainGrid.small_more (t : ChainSchedules.Tree) (j : ℕ) (h : ChainSides.small t j) : ChainSides.small t (j + 1)
+'ChainGrid.small_more' does not depend on any axioms
+ChainGrid.clipped {m L R o : ℕ} (h : ℕ) (mh : h ≤ m + 1) (lr : L < R) (P : ℕ) (aligned : ChainScale.H h ∣ P)
+  (a : P ≤ L + o) (z : R + o ≤ P + ChainScale.H h) : ∃ t, ChainSides.small t h ∧ ChainGrid.Fits m o L R t
+'ChainGrid.clipped' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainGrid.grids {d : ℕ} (m : ℕ) (hd : 0 < d) (ub : d ≤ ChainScale.H m) :
+  (∃ t, ChainSides.small t m ∧ ChainGrid.Fits m 0 0 d t) ∧
+    ∃ t, ChainSides.small t (m + 1) ∧ ChainGrid.Fits m (2 ^ m) 0 d t
+'ChainGrid.grids' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainLayout.color_size {n : ℕ} (i : Fin n) (t : ℕ) (k r : Fin n → ℕ) (b : Bool) :
+  ChainWords.size ChainLayout.color (some i, b) = if b = true then k i else r i
+'ChainLayout.color_size' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainLayout.root_tag {S : Type} {n : ℕ} (c : S → ChainSwaps.Block n) (v : Equiv.Perm S) [Finite S] (b : Bool) :
+  ChainWords.size (ChainLayout.tag c v) (none, b) = if b = true then 0 else ChainWords.size c none
+'ChainLayout.root_tag' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainLayout.color_root {n : ℕ} (t : ℕ) (k r : Fin n → ℕ) (b : Bool) :
+  ChainWords.size ChainLayout.color (none, b) = if b = true then 0 else t
+'ChainLayout.color_root' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainLayout.label {S : Type} {n : ℕ} (c : S → ChainSwaps.Block n) (v : Equiv.Perm S) [Finite S]
+  (x : ChainLayout.Space c v) : c ((ChainLayout.E c v) x) = ChainSwaps.owner x
+'ChainLayout.label' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainLayout.marked {S : Type} {n : ℕ} (c : S → ChainSwaps.Block n) (v : Equiv.Perm S) [Finite S]
+  (x : ChainLayout.Space c v) :
+  ChainSwaps.depth (c (v ((ChainLayout.E c v) x))) < ChainSwaps.depth (c ((ChainLayout.E c v) x)) ↔ ChainSwaps.initial x
+'ChainLayout.marked' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainLayout.full {S : Type} {n : ℕ} (c : S → ChainSwaps.Block n) (v : Equiv.Perm S) [Finite S] (i : Fin n) :
+  ChainLayout.K c v i + ChainLayout.R c v i = ChainWords.size c (some i)
+'ChainLayout.full' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainLayout.counted {S D : Type} {n : ℕ} (c : S → ChainSwaps.Block n) (v : Equiv.Perm S) [Finite S]
+  {a b : D → Equiv.Perm S} (f : ChainSchedules.Law a b) (h : ChainLayout.blocks c f) (t : ChainLayout.Shape c v)
+  (d : D) :
+  ChainTransfer.allWords (Equiv.trans ((a d)⁻¹ * b d) v) 2 =
+    2 ^ ChainSwaps.cycles (ChainLayout.tree c v t) ((ChainLayout.productMap c v f h) d).1
+'ChainLayout.counted' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainLayout.value {S D : Type} {n : ℕ} (c : S → ChainSwaps.Block n) (v : Equiv.Perm S) [Finite S]
+  {a b : D → Equiv.Perm S} (f : ChainSchedules.Law a b) [Fintype D] (h : ChainLayout.blocks c f)
+  (t : ChainLayout.Shape c v) :
+  ↑(∑ d : D, ChainTransfer.allWords (Equiv.trans ((a d)⁻¹ * b d) v) 2) =
+    ↑(Fintype.card D) * ((↑(ChainWords.size c none) + 1) * ∏ i : Fin n, (↑(ChainWords.size c (some i)) + 1)) /
+      ∏ i : Fin n, (↑(ChainLayout.K c v i) + 1)
+'ChainLayout.value' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainScan.agreeL {d : ℕ} {C : ChainGaps.Marks} (i j : Fin d) :
+  ChainScan.L C i = ChainScan.L C j ↔ ChainGaps.lo C ↑i = ChainGaps.lo C ↑j
+'ChainScan.agreeL' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainScan.agreeR {d : ℕ} {D : ChainGaps.Marks} (i j : Fin d) :
+  ChainScan.R D i = ChainScan.R D j ↔ ChainGaps.lo D ↑i = ChainGaps.lo D ↑j
+'ChainScan.agreeR' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainScan.zeroL {d : ℕ} {C : ChainGaps.Marks} (i : Fin d) : ChainScan.L C i = none ↔ ChainGaps.lo C ↑i = 0
+'ChainScan.zeroL' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainScan.someL {d : ℕ} {C : ChainGaps.Marks} (i j : Fin d) : ChainScan.L C i = some j ↔ ChainGaps.lo C ↑i = ↑j ∧ ↑j ≠ 0
+'ChainScan.someL' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainScan.someR {d : ℕ} {D : ChainGaps.Marks} (i j : Fin d) : ChainScan.R D i = some j ↔ ChainGaps.lo D ↑i = ↑j
+'ChainScan.someR' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainScan.unequal {d : ℕ} {C D : ChainGaps.Marks} (h : ChainScan.apart C D) (i j : Fin d) :
+  ChainScan.L C i ≠ ChainScan.R D j
+'ChainScan.unequal' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainScan.earlyR {d : ℕ} {C D : ChainGaps.Marks} (i : Fin d) :
+  ChainSwaps.depth (ChainScan.R D i) < ChainSwaps.depth (ChainScan.L C i) ↔ ChainGaps.lo D ↑i < ChainGaps.lo C ↑i
+'ChainScan.earlyR' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainScan.earlyL {d : ℕ} {C D : ChainGaps.Marks} (h : ChainScan.apart C D) (i : Fin d) :
+  ChainSwaps.depth (ChainScan.L C i) < ChainSwaps.depth (ChainScan.R D i) ↔ ChainGaps.lo C ↑i ≤ ChainGaps.lo D ↑i
+'ChainScan.earlyL' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainScan.earlier {d : ℕ} {C D : ChainGaps.Marks} (i : Fin d) (p : ChainGaps.lo D ↑i ≤ ChainGaps.lo C ↑i) :
+  ChainGaps.lo D ↑(ChainScan.start C i) = ChainGaps.lo D ↑i
+'ChainScan.earlier' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainScan.right_flip {d : ℕ} {l r : ChainSchedules.Tree} {C D : ChainGaps.Marks} (hl : ChainSides.width l = d)
+  (hr : ChainSides.width r = d) (x : ChainSchedules.Slot l) :
+  ChainScan.label hl hr C D ((ChainDraw.cross l r hl hr) (Sum.inl x)) = ChainScan.R D ((ChainScan.la hl) x)
+'ChainScan.right_flip' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainScan.left_flip {d : ℕ} {l r : ChainSchedules.Tree} {C D : ChainGaps.Marks} (hl : ChainSides.width l = d)
+  (hr : ChainSides.width r = d) (x : ChainSchedules.Slot r) :
+  ChainScan.label hl hr C D ((ChainDraw.cross l r hl hr) (Sum.inr x)) = ChainScan.L C ((ChainScan.ra hr) x)
+'ChainScan.left_flip' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainScan.parent {d : ℕ} {l r : ChainSchedules.Tree} {C D : ChainGaps.Marks} (hl : ChainSides.width l = d)
+  (hr : ChainSides.width r = d) (h : ChainScan.apart C D) (z : ChainSchedules.Slot l ⊕ ChainSchedules.Slot r)
+  (i : Fin d) (e : ChainScan.label hl hr C D z = some i)
+  (p :
+    ChainSwaps.depth (ChainScan.label hl hr C D ((ChainDraw.cross l r hl hr) z)) <
+      ChainSwaps.depth (ChainScan.label hl hr C D z)) :
+  ChainScan.label hl hr C D ((ChainDraw.cross l r hl hr) z) = if ↑i ∈ C then ChainScan.R D i else ChainScan.L C i
+'ChainScan.parent' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainScan.shape {d : ℕ} {l r : ChainSchedules.Tree} {C D : ChainGaps.Marks} (hl : ChainSides.width l = d)
+  (hr : ChainSides.width r = d) (h : ChainScan.apart C D) :
+  ChainLayout.Shape (ChainScan.label hl hr C D) (ChainDraw.cross l r hl hr)
+'ChainScan.shape' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainScan.missing {C : ChainGaps.Marks} {a : ℕ} (d : ℕ) (e : a ∉ insert 0 C) : ChainScan.pop d C a = 0
+'ChainScan.missing' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainScan.population {d : ℕ} {C : ChainGaps.Marks} {a : ℕ} (p : a < d) (e : a ∈ insert 0 C) :
+  ChainScan.pop d C a = ChainGaps.length d C a
+'ChainScan.population' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainScan.weights {d : ℕ} {C : ChainGaps.Marks} (p : 0 < d) (g : ChainGaps.valid d C) :
+  ∏ i : Fin d, (↑(ChainScan.pop d C ↑i) + 1) = ChainGaps.mass d C
+'ChainScan.weights' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainScan.tally2 {d : ℕ} {l r : ChainSchedules.Tree} (hl : ChainSides.width l = d) (hr : ChainSides.width r = d)
+  {B : Type} [DecidableEq B] (f : ChainSchedules.Slot l ⊕ ChainSchedules.Slot r → B) (b : B) (u w : Fin d → ℕ)
+  (p : ∀ (x : ChainSchedules.Slot l), (if f (Sum.inl x) = b then 1 else 0) = u ((ChainScan.la hl) x))
+  (q : ∀ (x : ChainSchedules.Slot r), (if f (Sum.inr x) = b then 1 else 0) = w ((ChainScan.ra hr) x)) :
+  ChainWords.size f b = ∑ i : Fin d, (u i + w i)
+'ChainScan.tally2' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainScan.root_count {d : ℕ} {l r : ChainSchedules.Tree} (hl : ChainSides.width l = d) (hr : ChainSides.width r = d)
+  (C D : ChainGaps.Marks) : ChainWords.size (ChainScan.label hl hr C D) none = ChainScan.pop d C 0
+'ChainScan.root_count' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainScan.count_sides {d : ℕ} {l r : ChainSchedules.Tree} (hl : ChainSides.width l = d) (hr : ChainSides.width r = d)
+  (C D : ChainGaps.Marks) (i : Fin d) :
+  ChainWords.size (ChainScan.label hl hr C D) (some i) =
+    (if ↑i = 0 then 0 else ChainScan.pop d C ↑i) + ChainScan.pop d D ↑i
+'ChainScan.count_sides' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainScan.count_overlap {d : ℕ} {l r : ChainSchedules.Tree} {C D : ChainGaps.Marks} (hl : ChainSides.width l = d)
+  (hr : ChainSides.width r = d) (h : ChainScan.apart C D) (i : Fin d) :
+  ChainLayout.K (ChainScan.label hl hr C D) (ChainDraw.cross l r hl hr) i = ChainScan.pop d (C ∪ D) ↑i
+'ChainScan.count_overlap' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainScan.vertices {d : ℕ} {l r : ChainSchedules.Tree} {C D : ChainGaps.Marks} (hl : ChainSides.width l = d)
+  (hr : ChainSides.width r = d) (p : 0 < d) (h : ChainScan.apart C D) (a : ChainGaps.valid d C)
+  (b : ChainGaps.valid d D) :
+  (↑(ChainWords.size (ChainScan.label hl hr C D) none) + 1) *
+      ∏ i : Fin d, (↑(ChainWords.size (ChainScan.label hl hr C D) (some i)) + 1) =
+    ChainGaps.mass d C * ChainGaps.mass d D
+'ChainScan.vertices' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainScan.edges {d : ℕ} {l r : ChainSchedules.Tree} {C D : ChainGaps.Marks} (hl : ChainSides.width l = d)
+  (hr : ChainSides.width r = d) (p : 0 < d) (h : ChainScan.apart C D) (a : ChainGaps.valid d C)
+  (b : ChainGaps.valid d D) :
+  ∏ i : Fin d, (↑(ChainLayout.K (ChainScan.label hl hr C D) (ChainDraw.cross l r hl hr) i) + 1) =
+    ChainGaps.mass d (C ∪ D)
+'ChainScan.edges' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainAssembly.preserving {d : ℕ} {C : ChainGaps.Marks} {l : ChainSchedules.Tree} (hl : ChainSides.width l = d)
+  (x : Equiv.Perm (ChainSchedules.Slot l)) :
+  ChainGrid.keep 0 C l x ↔
+    ∀ (i : ChainSchedules.Slot l), ChainGaps.lo C ↑((ChainScan.la hl) (x i)) = ChainGaps.lo C ↑((ChainScan.la hl) i)
+'ChainAssembly.preserving' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainAssembly.block_law {d : ℕ} {C D : ChainGaps.Marks} {l r : ChainSchedules.Tree} (hl : ChainSides.width l = d)
+  (hr : ChainSides.width r = d) (p q : ChainSchedules.Plan 7 l) (s t : ChainSchedules.Plan 8 r)
+  (lc : ∀ (z : Equiv.Perm (ChainSchedules.Slot l)), ChainSchedules.Within l p q z ↔ ChainGrid.keep 0 C l z)
+  (rc : ∀ (z : Equiv.Perm (ChainSchedules.Slot r)), ChainSchedules.Within r s t z ↔ ChainGrid.keep 0 D r z)
+  (h : ChainScan.apart C D) :
+  ChainLayout.blocks (ChainScan.label hl hr C D)
+    (ChainSchedules.independent (ChainSchedules.schedule l p q) (ChainSchedules.schedule r s t))
+'ChainAssembly.block_law' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainAssembly.expectation {d : ℕ} {C D : ChainGaps.Marks} {l r : ChainSchedules.Tree} (hl : ChainSides.width l = d)
+  (hr : ChainSides.width r = d) [Fintype (ChainSchedules.Tape 7 l × ChainSchedules.Tape 8 r)] (p : 0 < d)
+  (x : ChainMean.Pair 7 l) (y : ChainMean.Pair 8 r)
+  (lc : ∀ (z : Equiv.Perm (ChainSchedules.Slot l)), ChainSchedules.Within l x.1 x.2 z ↔ ChainGrid.keep 0 C l z)
+  (rc : ∀ (z : Equiv.Perm (ChainSchedules.Slot r)), ChainSchedules.Within r y.1 y.2 z ↔ ChainGrid.keep 0 D r z)
+  (h : ChainScan.apart C D) (a : ChainGaps.valid d C) (b : ChainGaps.valid d D) :
+  ChainMean.unrestricted l r (ChainDraw.cross l r hl hr) x y =
+    ↑(Fintype.card (ChainSchedules.Tape 7 l × ChainSchedules.Tape 8 r)) *
+      (ChainGaps.mass d C * ChainGaps.mass d D / ChainGaps.mass d (C ∪ D))
+'ChainAssembly.expectation' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainAssembly.estimate {d m : ℕ} {l r : ChainSchedules.Tree} (hl : ChainSides.width l = d) (hr : ChainSides.width r = d)
+  [Fintype (ChainSchedules.Tape 7 l × ChainSchedules.Tape 8 r)] (p : 0 < d) (a : ChainGrid.Fits m 0 0 d l)
+  (b : ChainGrid.Fits m (2 ^ m) 0 d r) : ChainDraw.GridEstimate l r hl hr
+'ChainAssembly.estimate' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainAssembly.finite_family (m d : ℕ) (p : 0 < d) (cap : d ≤ 3 * 2 ^ m) : ChainDraw.Promise d m
+'ChainAssembly.finite_family' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainFinal.bit_eq {a b : ℤ} (x : a = 1 ∨ a = -1) (y : b = 1 ∨ b = -1) (h : ChainFinal.bit (-b) = ChainFinal.bit a) :
+  a + b = 0
+'ChainFinal.bit_eq' depends on axioms: [propext, Quot.sound]
+ChainFinal.measure {d : ℕ} (a : Fin d → ℤ) (ha : ∀ (i : Fin d), a i = 1 ∨ a i = -1) (c : Fin 2) :
+  2 * ↑(Multiset.count c (ChainCover.hist fun i => ChainFinal.bit (a i))) =
+    ↑d + (if c = 1 then 1 else -1) * ∑ i : Fin d, a i
+'ChainFinal.measure' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainFinal.translates {X : Type} {d : ℕ} [Fintype X] (e : Fin d ⊕ Fin d ≃ X) (σ : X → ℤ)
+  (unit : ∀ (z : X), σ z = 1 ∨ σ z = -1) (zero : ∑ z : X, σ z = 0) :
+  (ChainCover.hist fun i => ChainFinal.bit (σ (e (Sum.inl i)))) =
+    ChainCover.hist fun i => ChainFinal.bit (-σ (e (Sum.inr i)))
+'ChainFinal.translates' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainFinal.arrange {X : Type} {d : ℕ} [Fintype X] [DecidableEq X] (L R : Finset X) (l : L.card = d) (r : R.card = d)
+  (s : Disjoint L R) (u : L ∪ R = Finset.univ) :
+  ∃ e, (∀ (i : Fin d), e (Sum.inl i) ∈ L) ∧ ∀ (j : Fin d), e (Sum.inr j) ∈ R
+'ChainFinal.arrange' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainFinal.seq_size {X : Type} {d : ℕ} (e : Fin d ⊕ Fin d ≃ X) (u v : Equiv.Perm (Fin d)) (j : ℕ) (h : j ≤ 2 * d) :
+  (ChainFinal.seq e u v j).card = j
+'ChainFinal.seq_size' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainFinal.grows {X : Type} {d : ℕ} (e : Fin d ⊕ Fin d ≃ X) (u v : Equiv.Perm (Fin d)) : Monotone (ChainFinal.seq e u v)
+'ChainFinal.grows' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainFinal.occurs {X : Type} {d : ℕ} (e : Fin d ⊕ Fin d ≃ X) (u v : Equiv.Perm (Fin d)) (i : Fin d) (j : ℕ) :
+  (e (Sum.inl (u i)) ∈ ChainFinal.seq e u v j ↔ 2 * ↑i < j) ∧
+    (e (Sum.inr (v i)) ∈ ChainFinal.seq e u v j ↔ 2 * ↑i + 1 < j)
+'ChainFinal.occurs' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainFinal.advance {X : Type} [DecidableEq X] {F : ℕ → Finset X} (p : Monotone F) {i : ℕ} {x : X} (a : x ∉ F i)
+  (b : x ∈ F (i + 1)) (c : (F i).card = i) (f : (F (i + 1)).card = i + 1) : F (i + 1) = insert x (F i)
+'ChainFinal.advance' depends on axioms: [propext, Quot.sound]
+ChainFinal.steps {X : Type} {d : ℕ} [DecidableEq X] (e : Fin d ⊕ Fin d ≃ X) (u v : Equiv.Perm (Fin d)) (i : Fin d) :
+  let S := ChainFinal.seq e u v;
+  let x := e (Sum.inl (u i));
+  let y := e (Sum.inr (v i));
+  x ∉ S (2 * ↑i) ∧
+    S (2 * ↑i + 1) = insert x (S (2 * ↑i)) ∧ y ∉ S (2 * ↑i + 1) ∧ S (2 * ↑i + 2) = insert y (S (2 * ↑i + 1))
+'ChainFinal.steps' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainFinal.prefixes {X : Type} {d : ℕ} [DecidableEq X] (e : Fin d ⊕ Fin d ≃ X) (u v : Equiv.Perm (Fin d)) (σ : X → ℤ)
+  (unit : ∀ (z : X), σ z = 1 ∨ σ z = -1)
+  (matchAll : ∀ (i : Fin d), ChainFinal.bit (-σ (e (Sum.inr (v i)))) = ChainFinal.bit (σ (e (Sum.inl (u i))))) (n : ℕ)
+  (hn : n ≤ 2 * d) : |∑ z ∈ ChainFinal.seq e u v n, σ z| ≤ 1
+'ChainFinal.prefixes' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainFinal.signed {X : Type} {d m : ℕ} [Fintype X] [DecidableEq X] (L R : Finset X) (l : L.card = d) (r : R.card = d)
+  (s : Disjoint L R) (w : L ∪ R = Finset.univ) (p : 0 < d) (c : d ≤ 3 * 2 ^ m) :
+  ∃ F, F.card ≤ 5120 * (2 * d + 1) ^ 2 * 56 ^ m ∧ ChainFinal.Balanced L R d F
+'ChainFinal.signed' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainFinal.scale {d : ℕ} (p : 0 < d) : ∃ j, 2 ^ j ≤ d ∧ d ≤ 3 * 2 ^ j
+'ChainFinal.scale' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainFinal.growth {d m : ℕ} (p : 0 < d) (a : 2 ^ m ≤ d) :
+  ↑(5120 * (2 * d + 1) ^ 2 * 56 ^ m) ≤ 20480 * (2 * ↑d) ^ (2 + Real.logb 2 56)
+'ChainFinal.growth' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainFinal.exponent : 2 + Real.logb 2 56 < 8
+'ChainFinal.exponent' depends on axioms: [propext, Classical.choice, Quot.sound]
+ChainFinal.balanced_chains {X : Type} {d : ℕ} [Fintype X] [DecidableEq X] (L R : Finset X) (l : L.card = d)
+  (r : R.card = d) (s : Disjoint L R) (w : L ∪ R = Finset.univ) (p : 0 < d) :
+  ∃ F, ↑F.card ≤ 20480 * ↑(Fintype.card X) ^ (2 + Real.logb 2 56) ∧ ChainFinal.Balanced L R d F
+'ChainFinal.balanced_chains' depends on axioms: [propext, Classical.choice, Quot.sound]
+Kernel replay passed for 585 theorems from 18 local modules.
+ChainFinal.balanced_chains proves the existence, alternating chains and size assertions of Theorem 1 for every prescribed equal split of a finite set. Randomized construction costs and success probability, and the rank application, are written arguments.

@@ -1,0 +1,676 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsthm,mathpazo}
+\usepackage[scaled=.92]{helvet}
+\usepackage{microtype,booktabs,xcolor}
+\setlength{\textwidth}{6.35in}
+\setlength{\textheight}{8.55in}
+\setlength{\footskip}{20pt}
+\setlength{\oddsidemargin}{.075in}
+\setlength{\topmargin}{-\headheight}
+\addtolength{\topmargin}{-\headsep}
+\addtolength{\topmargin}{.05in}
+\definecolor{ink}{RGB}{28,47,80}
+\definecolor{sea}{RGB}{0,96,93}
+\usepackage[colorlinks=true,linkcolor=ink,citecolor=sea,urlcolor=sea,
+ pdfauthor={Jiachen Ren},pdftitle={Polynomial-size families of balanced chains}]{hyperref}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\newcommand{\E}{\mathbb E}
+\newcommand{\F}{\mathcal F}
+\newcommand{\Pp}{\mathcal P}
+\newcommand{\Qq}{\mathcal Q}
+\newcommand{\head}[1]{\par\medskip\noindent{\sffamily\bfseries\color{ink}#1}\enspace}
+\newcommand{\doi}[1]{\href{https://doi.org/#1}{doi:#1}}
+\newcommand{\refnamefont}[1]{\textsf{\bfseries\color{ink}#1}}
+\newcommand{\sect}[1]{\section{\texorpdfstring{\refnamefont{#1}}{#1}}}
+\setlength{\emergencystretch}{1.6em}
+\raggedbottom
+\clubpenalty=10000
+\widowpenalty=10000
+\displaywidowpenalty=10000
+\begin{document}
+\setlength{\abovedisplayskip}{8pt plus 1pt minus 1pt}
+\setlength{\belowdisplayskip}{8pt plus 1pt minus 1pt}
+\thispagestyle{empty}
+\noindent{\sffamily\bfseries\fontsize{21}{24}\selectfont\color{ink}
+Polynomial-size families of balanced chains\par}
+\vspace{7pt}
+\noindent{\color{sea}\rule{.125\textwidth}{1.6pt}}\par
+\smallskip\noindent{\sffamily\bfseries Jiachen Ren}\par
+\smallskip\noindent{\small Southwest Petroleum University, China\quad
+\href{https://orcid.org/0009-0003-6606-5413}{ORCID 0009-0003-6606-5413}}\par
+\smallskip\noindent{\small\sffamily\color{sea}16 December 2026}\par
+
+
+\begin{abstract}
+A family of subsets of a set of even size is 1-balanced if every balanced signing
+admits a maximal chain in the family with absolute discrepancy at most one
+at every step. We construct such families of size
+$O(n^{2+\log_2 56})$ on $n$ elements. The insertion order can be required to
+alternate between two prescribed equal sides. We formalize the existence
+and size bound in Lean. We choose the two orders from
+independent recursive collections on staggered interval grids. Comparing two
+choices from the same collection gives uniform permutations on blocks.
+The intersections of the blocks form a tree, and a count at one block controls
+the second moment separately for every color count. This answers the
+polynomial-size question of Fabris, Limaye, Srinivasan and Yehudayoff.
+Their rank transfer gives polynomial-size multilinear algebraic branching
+programs of full rank across every balanced partition over any infinite field.
+\end{abstract}
+
+\sect{How many sets do the chains need?}
+
+Write $n=2d$ with $d\ge1$. A signing $\chi:X\to\{-1,1\}$ of an $n$-element
+set is balanced if $\sum_{x\in X}\chi(x)=0$. We seek a single family
+$\F\subseteq 2^X$ in which every balanced signing admits a chain
+\[
+  \varnothing=S_0\subset S_1\subset\cdots\subset S_n=X,\qquad
+  |S_i|=i,\qquad \Big|\sum_{x\in S_i}\chi(x)\Big|\le 1.
+\]
+Call this a 1-balanced-chain set system, following \cite[Definition 2]{flsy}.
+The even prefixes must have sum zero. Thus every consecutive pair of
+insertions, starting with the first two, must have opposite signs.
+
+An individual order serves just $2^d$ of the $\binom{2d}{d}$ balanced
+signings. Any solution therefore uses exponentially many orders. In a
+branching program, two paths that have processed the same set of variables
+can meet again. This makes the number of \emph{distinct sets} along all
+these paths a natural measure of the cost of accommodating every partition.
+
+\begin{theorem}\label{thm:main}
+For every fixed decomposition $X=L\sqcup R$ with $|L|=|R|=d$, there
+is a 1-balanced-chain set system of size $O(n^{2+\log_2 56})$. Every balanced
+signing has a witnessing chain that inserts alternately from $L$ and $R$,
+starting in $L$. A randomized polynomial-time construction succeeds
+simultaneously for all signings with probability $1-\exp(-\Omega(n))$.
+\end{theorem}
+
+The exponent is about $7.8074$. Fabris, Limaye, Srinivasan and
+Yehudayoff \cite[Theorem 7 and \S1.3]{flsy} gave an
+$n^{O(\log n/\log\log n)}$ upper bound and asked whether a polynomial
+bound holds. The theorem gives such a bound even with the sides fixed.
+
+\newpage
+\head{The rank question.}
+For a multilinear polynomial $P$ and a partition of its variables into
+two sets of size $d$, form a $2^d\times 2^d$ matrix. Index its rows and
+columns by squarefree monomials on the respective sets. Its $(u,v)$ entry
+is the coefficient of $uv$ in $P$. Full rank means rank $2^d$ for
+\emph{every} such partition. The minimum of these ranks plays a central
+role in lower bounds for multilinear formulas \cite{raz}.
+
+A multilinear algebraic branching program computes a sum of products along
+source-to-sink paths in a directed acyclic graph. Its edge labels are affine
+linear forms, with disjoint variable supports along each path. A chain
+describes one possible sequence of sets of variables already used.
+The following consequence uses the construction of \cite{flsy}.
+
+\begin{corollary}\label{cor:rank}
+Over any infinite field there is a full-rank multilinear polynomial in
+$n$ variables computed by a multilinear algebraic branching program
+of size $O(n^{3+\log_2 56})$.
+\end{corollary}
+\begin{proof}
+Theorem~26 of \cite{flsy} gives size at most
+$|\F|\sum_{i=0}^1\binom ni=(n+1)|\F|$ for a 1-balanced-chain set system.
+Apply Theorem~\ref{thm:main}.
+\end{proof}
+
+Consequently, full rank alone cannot force superpolynomial size in this
+model. This leaves open lower bounds that also exploit other properties of
+a polynomial. The field hypothesis belongs to the rank transfer. The
+chain theorem is purely combinatorial.
+
+\head{Earlier attempt and proof strategy.}
+Kush \cite{kush} proposed a polynomial bound by choosing moves online.
+The May 2026 correction identifies a gap in Lemma~4.1 of that proposal.
+A marginal estimate on a forced move can change once the history of
+the process is revealed. We use a second moment over \emph{complete}
+choices. We fix the indices of two plans before sampling the random
+permutations they share. In particular, we never condition on earlier
+attempts to match the signs.
+
+Identify each side with the time set $S=\{0,\ldots,d-1\}$ using fixed
+bijections. Write $x$ for the indicator of positive signs on $L$ and
+$y$ for the indicator of \emph{negative} signs on $R$. Balance is exactly
+$|x|=|y|$, where $|x|$ counts ones. Two orders $A,B:S\to S$ solve this
+pair of words if
+\begin{equation}\label{eq:pair}
+              x(A(t))=y(B(t)) \qquad(t\in S).
+\end{equation}
+The resulting chain inserts $L_{A(t)}$ and then $R_{B(t)}$ at time $t$.
+
+For example, take $x=1010$ and $y=0011$, with positions numbered from
+zero. The left order $(0,1,2,3)$ and right order $(2,0,3,1)$ both read
+$1010$. After two pairs the prefix is $\{L_0,L_1,R_2,R_0\}$.
+Interchanging the first two pairs changes the earlier prefixes but
+leaves this set unchanged. Each of the two orders may vary with the
+signing, while the family containing their prefixes must be fixed.
+
+We give each side a recursive collection of orders. A single prefix sees
+only a path in the recursion, whereas two complete orders can differ
+throughout the tree. We exploit this difference twice. It keeps the number
+of prefixes small and it spreads out the relative permutations enough to
+match words even when their common number of ones is rare.
+
+\newpage
+\sect{Two collections of orders}\label{sec:trees}
+
+Let $h\ge0$ be the least integer for which $M=3\cdot 2^h\ge d$. Take the
+left and right roots to be the intervals
+\[
+       I_L=[0,M),\qquad I_R=[-M/3,5M/3).
+\]
+Bisect each interval down to length three. Intersect all nodes with
+$[0,d)$, remove empty nodes and suppress unary nodes. Each surviving
+split retains its original midpoint and scale. The tips have between one
+and three slots. The heights are at most $h$ and $h+1$, respectively.
+All intervals here denote their integer slots.
+
+\begin{center}
+\setlength{\unitlength}{1pt}
+\begin{picture}(346,75)
+\small\sffamily
+\put(0,51){\makebox(32,14)[r]{\color{ink}Left}}
+\put(0,23){\makebox(32,14)[r]{\color{sea}Right}}
+\color{ink}
+\put(44,49){\framebox(84,18){3}}
+\put(128,49){\framebox(84,18){3}}
+\put(212,49){\framebox(84,18){3}}
+\put(296,49){\framebox(28,18){1}}
+\color{sea}
+\put(44,21){\framebox(56,18){2}}
+\put(100,21){\framebox(84,18){3}}
+\put(184,21){\framebox(84,18){3}}
+\put(268,21){\framebox(56,18){2}}
+\color{black!55}
+\multiput(44,14)(28,0){11}{\line(0,-1){3}}
+\put(44,14){\line(1,0){280}}
+\put(44,0){\makebox(0,9){\scriptsize 0}}
+\put(100,0){\makebox(0,9){\scriptsize 2}}
+\put(128,0){\makebox(0,9){\scriptsize 3}}
+\put(184,0){\makebox(0,9){\scriptsize 5}}
+\put(212,0){\makebox(0,9){\scriptsize 6}}
+\put(268,0){\makebox(0,9){\scriptsize 8}}
+\put(296,0){\makebox(0,9){\scriptsize 9}}
+\put(324,0){\makebox(0,9){\scriptsize 10}}
+\end{picture}\par
+\smallskip
+\parbox{.92\linewidth}{\small\textbf{Figure 1.} Terminal intervals for
+$d=10$, $M=12$. The entries are sizes. Internal boundaries lie at
+$3,6,9$ on the left and $2,5,8$ on the right. Merging adjacent intervals
+on either side preserves the absence of a common internal boundary.}
+\end{center}
+
+\head{Sampling the collection.}
+Use $b=7$ on the left and $b=8$ on the right. At a node receiving a
+list of labels, store $b$ independent uniform permutations of its positions.
+Each option permutes the list and passes the first part to the first child
+and the remainder to the second, according to the child sizes. For
+\emph{each option} store fresh independent child collections, even if two
+options happen to give identical lists. At a tip allow every order of the
+incoming labels. Sample the two sides independently and denote the whole
+store by $D$.
+
+\head{Choosing an order.}
+A plan chooses one option at every visited internal node, recurses on
+both children of that option and chooses a permutation at each tip.
+Concatenate the two child orders in time order. A uniform plan makes
+these choices independently and uniformly. The shape and tip sizes do
+not depend on the stored permutations. Consequently the space of plans
+is fixed before $D$ is drawn. A joint plan chooses the two sides independently.
+
+\begin{lemma}\label{lem:prefix}
+In a tree of height at most $a$ with $b$ options, each fixed prefix
+length gives at most $8b^a$ distinct sets for every realized store.
+\end{lemma}
+\begin{proof}
+A tip has at most eight subsets. At a split, for each option at most
+one child has a partially included prefix. A wholly included child
+contributes its fixed label set, independently of its internal order.
+Induction gives the bound, including the empty and full lengths.
+\end{proof}
+
+\newpage
+\sect{A second moment for each color count}\label{sec:moment}
+
+For a joint plan $i$ write $A_i,B_i$ for the two orders from $D$ and
+$g_i=B_i A_i^{-1}$ for the induced matching. Products act right to left.
+In a trial also draw independent uniform relabelings $u,v$ of $S$ for
+the two sides. Use all orders $u A_i,v B_i$ from that trial. Fix two
+words of weight $m$ and put $H_m=\binom dm$. Let $Z$ be the fraction
+of joint plans in the trial solving \eqref{eq:pair}. Define
+\[
+       N_m(g)=\#\{w:S\to\{0,1\}: |w|=m,\ w\circ g=w\}.
+\]
+For independent uniform plans $i,j$ evaluated on the \emph{same} store,
+\begin{equation}\label{eq:mom}
+ \mathbb E Z=H_m^{-1},\qquad
+ \mathbb E Z^2=H_m^{-2}\,\mathbb E_{D,i,j}N_m(g_i^{-1}g_j).
+\end{equation}
+Indeed $x\circ u$ and $y\circ v$ are independent uniform words of weight
+$m$. Condition on $D,i,j$. To match $i$, the first word uniquely determines
+the second via $g_i^{-1}$. To match both plans the first must also be fixed by
+$g_i^{-1}g_j$. Counting the possible first words proves both identities,
+including the cases $m=0,d$.
+
+Conjugating $g_i^{-1}g_j$ by $A_j$ gives
+\begin{equation}\label{eq:uv}
+      A_j^{-1}(g_i^{-1}g_j)A_j
+         =\underbrace{(A_j^{-1}A_i)}_{U}\,
+          \underbrace{(B_i^{-1}B_j)}_{V}.
+\end{equation}
+Conjugation preserves $N_m$. We next determine the law of $U,V$ by
+fixing only the internal option indices of $i,j$, leaving the store
+and all tip orders random.
+
+\begin{lemma}\label{lem:law}
+On each side start at the root. Keep a split and visit both children if
+the two option indices coincide. Stop at a disagreement or at a tip.
+The stopping blocks form partitions $\Pp,\Qq$ of $S$ on the two sides.
+Conditional on the fixed indices, $U$ and $V$ are independent uniform
+permutations within the blocks of $\Pp$ and $\Qq$, respectively, with
+independent shuffles on different blocks.
+\end{lemma}
+\begin{proof}
+At a tip the two independent uniform orders have uniform relative
+permutation. At an internal node write each order as its stored permutation
+composed with the direct sum of its two child orders. Equal indices cancel
+the common stored permutation. The two relative child orders are
+independent by construction. With unequal indices we may fix the child
+orders. The two stored permutations remain independent and uniform on
+the whole node, so the relative order is uniform there. This proves
+the assertion by induction. The stores and plan choices on the two
+sides are independent.
+\end{proof}
+
+A useful check is the diagonal $i=j$. If the complete plans coincide,
+then $g_i^{-1}g_j$ is the identity and $N_m=\binom dm$, possibly
+exponential in $d$. Replacing the store by an independent draw for the
+second plan would miss this term. In Lemma~\ref{lem:law} the tip
+orders are still random. We have fixed only the internal indices, so
+the diagonal contribution from equal tip orders is included in their
+average.
+
+Thus the remaining task is to estimate fixed words for a product of two
+block permutations. We first sum over all weights and then recover the
+factor lost by that summation.
+
+\newpage
+\sect{Counting fixed words on an overlap tree}\label{sec:tree}
+
+Fix the partitions in Lemma~\ref{lem:law}. Make one vertex for each
+block of each partition and one edge for every nonempty intersection of
+opposite blocks. Let $s_a$ denote the size of vertex block $a$ and
+$r_e$ the size of intersection $e$. The internal cuts of $\Pp$ lie at
+multiples of three and those of $\Qq$ at $-2^h$ modulo three. They are
+disjoint. Scanning from left to right starts with one edge. Each new
+boundary changes just one block and attaches a fresh vertex by one edge.
+The graph is therefore a tree.
+
+\begin{lemma}\label{lem:product}
+For independent uniform block shuffles $U,V$ as above,
+\begin{equation}\label{eq:tree}
+    \sum_{m=0}^d\mathbb E N_m(UV)
+       = W(\Pp,\Qq):=\frac{\prod_a(s_a+1)}{\prod_e(r_e+1)} .
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+Double the slot set and define a permutation $\Phi$ by
+\[
+    (L,t)\mapsto(R,U(t)),\qquad (R,t)\mapsto(L,V(t)).
+\]
+A word fixed by $\Phi$ has the form $(w\circ U,w)$ with $w\circ UV=w$.
+This is a bijection, doubling the weight. In particular the left side
+of \eqref{eq:tree} counts all fixed words of $\Phi$ in expectation.
+
+In a specified doubled word let block $a$ contain $j_a$ ones. The
+shuffle there must send its colors to the opposite copy of the same
+slots. If the opposite target count differs from $j_a$, the probability
+is zero. Otherwise it is $1/\binom{s_a}{j_a}$. Multiply over independent
+blocks. To sum this product, sample a word at each vertex independently
+by choosing its count uniformly from $0,\ldots,s_a$ and then its positions
+uniformly. The required sum is $\prod_a(s_a+1)$ times the probability
+that all source and target counts agree.
+
+Orient each edge from left to right and give it the difference between
+the two counts on its intersection. The vertex conditions say that this
+flow has zero divergence. On a tree every such flow vanishes, as one
+sees by removing leaves. Thus the counts must agree separately on
+every edge.
+
+For a vertex sampled as above, the count on any $r$ specified positions
+is uniform on $0,\ldots,r$. Indeed deleting one of $s$ positions leaves
+count $j$ with probability
+\[
+             \frac{1}{s+1}\left(\frac{s-j}{s}+\frac{j+1}{s}\right)
+             =\frac{1}{s},\qquad 0\le j<s.
+\]
+The remaining positions are exchangeable, so we can repeat the deletion.
+Integrate over a leaf vertex with all other words fixed. The chance of
+agreement on its incident edge is $1/(r_e+1)$, independent of the parent
+word. Removing this vertex preserves the product law on the remaining
+vertices. Iteration gives \eqref{eq:tree}.
+\end{proof}
+
+\newpage
+\head{Relation to earlier counting results.}
+The total in \eqref{eq:tree} is also the expected value of
+$2^{\#\mathrm{cycles}(\Phi)}$. It follows from the circuit-partition
+identity of Moore and Russell \cite[Theorem 2 and Lemma 1]{mr}. Replace
+each intersection by $r_e$ arcs in each direction. The local pairings of
+incoming and outgoing arcs are the block shuffles. At dimension two, after
+division by $\prod_a s_a!$, their formula gives the vertex factors
+$s_a+1$ times the mean of $\prod_{e=ab}|\langle z_a,z_b\rangle|^{2r_e}$
+for independent uniform complex unit vectors. Integrating leaves gives
+the same edge factors $1/(r_e+1)$. We need a further bound for a
+\emph{specified} weight.
+
+\begin{lemma}\label{lem:type}
+For any block of size $T$ on either side and any $m$,
+\[
+              \mathbb E N_m(UV)\le \frac{W(\Pp,\Qq)}{T+1}.
+\]
+\end{lemma}
+
+\begin{proof}
+In the doubled permutation fix every shuffle except that of the chosen
+block. Remove its $T$ outgoing arrows. The remaining partial permutation
+consists of cycles and $T$ directed paths, each starting at a missing
+target and ending at a missing source. A vertex missing both arrows
+counts as a path of length one in vertices. The missing bijection is
+uniform over all $T!$ completions.
+
+Fix colors on the cycles, constant on each. A candidate fixed word must
+also be constant along each path. Choose a subset $J$ of the paths
+to color one. A completion preserves these colors with probability
+\[
+       \frac{|J|!\,(T-|J|)!}{T!}=\binom{T}{|J|}^{-1}.
+\]
+Summing over all $J$ gives $T+1$. For total weight $2m$, the sum
+of the vertex counts of the paths in $J$ is prescribed. All these counts
+are positive, so the admissible subsets form an antichain. A uniform
+random ordering of the paths has $J$ as a prefix set with the displayed
+probability, and at most one admissible set can be a prefix. Thus the
+restricted sum is at most one, by the usual permutation proof of the
+antichain inequality \cite{lubell,bz}.
+
+Sum over the cycle colors and average over the fixed shuffles. The
+weight-doubling bijection in Lemma~\ref{lem:product} gives the result.
+\end{proof}
+
+Write $k_L=|\Pp|-1$ and $k_R=|\Qq|-1$ for the numbers of retained
+splits. The largest left block has $T\ge d/(k_L+1)$. In particular
+\begin{equation}\label{eq:gain}
+       \mathbb E N_m(UV)\le\frac{k_L+1}{d+1}\,W(\Pp,\Qq).
+\end{equation}
+All means in this section are conditional on the internal plan indices.
+The denominator $d+1$ will cancel the entire initial value of $W$.
+
+\newpage
+\sect{The cost of a split}\label{sec:cost}
+
+\begin{lemma}\label{lem:grid}
+For the two partitions produced by any pair of internal plans,
+\begin{equation}\label{eq:price}
+             W(\Pp,\Qq)\le(d+1)\,2^{k_L}(9/4)^{k_R}.
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+Start with one block on each side, giving $W=d+1$. Insert the retained
+splits in decreasing order of original interval length $2H$, placing left
+splits before right splits at a tie. Ancestors come first. Let a split
+have child lengths $a,b\le H$ after clipping. Its midpoint lies inside
+one opposite block, since internal boundaries never coincide. Exactly
+one old intersection is split, into lengths $r\le a$ and $s\le b$.
+By \eqref{eq:tree} the multiplier is
+\[
+         \frac{f(a,b)}{f(r,s)},\qquad
+         f(x,y)=\frac{(x+1)(y+1)}{x+y+1}.
+\]
+
+For a left split the earlier right boundaries lie on
+$-M/3+2H\mathbb Z$. The midpoint is an odd multiple of $H$.
+There is at most one such boundary strictly inside the node. Its
+distance from the midpoint is at least $H/3$, since $M/H$ is a power
+of two. Reflecting if needed gives
+\[
+                 r\ge\min(a,H/3),\qquad s=b.
+\]
+For a right split below its root the earlier left boundaries lie on
+$H\mathbb Z$. The midpoint is $-M/3$ plus an odd multiple of $H$.
+Its distances to the nearest lattice points are $H/3$ and $2H/3$
+in some order. Up to reflection we have
+\[
+            r\ge\min(a,H/3),\qquad s\ge\min(b,2H/3).
+\]
+The right root goes first and has $r=a$, $s=b$ if it splits.
+Missing boundaries can only increase the available lengths. The minima
+account for clipping at both ends.
+
+The function $f$ is increasing in each argument. Put $t=\min(a,H/3)$.
+For both sides the first factor satisfies
+\[
+       \frac{f(a,b)}{f(t,b)}
+        =1+\frac{(a-t)b}{(t+1)(a+b+1)}\le 2.
+\]
+Indeed if $a>t$ then $t=H/3$, $a-t\le 2a/3$ and $2ab\le H(a+b)$.
+For a right split we also have
+\[
+       \frac{f(t,b)}{f(t,s)}
+        =1+\frac{(b-s)t}{(s+1)(t+b+1)}\le\frac98 .
+\]
+If $b>s$ then $s\ge2H/3$, $b-s\le b/3$ and
+$4tb\le H(t+b)$ since $3t\le H$ and $b\le H$. The left multiplier
+is at most two and the right multiplier at most $2\cdot9/8$. Multiplying
+over the retained splits proves \eqref{eq:price}.
+\end{proof}
+
+\newpage
+\sect{From two plans to one family}\label{sec:close}
+
+We now average over the internal indices. On a tree with $b$ options
+let $K$ count the retained splits for two independent plans. For $c>0$
+write
+\[
+             F=\mathbb E[c^K],\qquad G=\mathbb E[(K+1)c^K].
+\]
+Both values are one at a tip. An option mismatch at the root gives
+$K=0$. With probability $1/b$ the options agree, in which case
+$K=1+K_1+K_2$ with independent child counts. Hence at an internal node
+\begin{equation}\label{eq:rec}
+    F=\frac{b-1+c F_1F_2}{b},\qquad
+    G=\frac{b-1+c(G_1F_2+F_1G_2)}{b}.
+\end{equation}
+The following bounds hold on every finite tree.
+\begin{center}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Side & Options $b$ & Cost $c$ & Bound on $F$ & Bound on $G$\\
+\midrule
+Left & 7 & 2 & $3/2$ & 6\\
+Right & 8 & $9/4$ & $14/9$ & 7\\
+\bottomrule
+\end{tabular}
+\end{center}
+Indeed both right sides of \eqref{eq:rec} are increasing in the child
+values and substitution of the indicated bounds gives equality. To see
+where the option counts come from, an invariant upper bound $u$ for $F$
+requires $cu^2-bu+b-1\le0$. A bound for $G$ then needs $2cu<b$.
+For $c=2$ and $9/4$, respectively, seven and eight are the smallest
+integers $b\ge2$ for which both conditions can hold.
+
+The two sides use independent plans. Combining \eqref{eq:uv}, \eqref{eq:gain}
+and \eqref{eq:price} gives, uniformly in $m$,
+\begin{equation}\label{eq:final}
+  \mathbb E_{D,i,j} N_m(g_i^{-1}g_j)
+   \le \mathbb E[(k_L+1)2^{k_L}]\,\mathbb E[(9/4)^{k_R}]
+   \le 6\cdot\frac{14}{9}=\frac{28}{3}<10.
+\end{equation}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main}]
+By Cauchy--Schwarz, \eqref{eq:mom} and \eqref{eq:final},
+$\Pr(Z>0)\ge(\mathbb E Z)^2/\mathbb E Z^2\ge 1/10$.
+Take $10(2d+1)$ independent trials and include all their prefix sets.
+At most $2^{2d}$ pairs of words require coverage. The probability of
+missing any pair of equal weight is at most
+$2^{2d}(9/10)^{10(2d+1)}<\exp(-(1-\log_e 2)2d)$.
+This is the amplification of \cite[Lemma 6]{flsy} applied with separate
+relabelings within the sides.
+
+A prefix of length $j$ uses $\lceil j/2\rceil$ left and
+$\lfloor j/2\rfloor$ right labels. By Lemma~\ref{lem:prefix} each
+length in a trial costs at most $(8\cdot 7^h)(8\cdot8^{h+1})=512\cdot56^h$
+sets. Thus the union has size at most
+\begin{equation}\label{eq:size}
+            5120(2d+1)^2\,56^h=O(n^{2+\log_2 56}),
+\end{equation}
+since $2^h\le d$. Every matched pair gives all prefixes of its own
+chain in this union. The sampling and listing costs are detailed below.
+\end{proof}
+
+\newpage
+\sect{Construction, checks and open questions}
+
+\head{Listing the family.}
+There is no need to enumerate complete plans. Generate the two stores
+from the root down, passing on the permuted labels. On the larger tree
+there are at most $\sum_{j=0}^{h+1}16^j$ node copies, and even storing
+a full list of $d$ labels per option costs only polynomial space.
+Compute prefix sets for each requested length by following the boundary
+child for each option, as in Lemma~\ref{lem:prefix}. Form the unions of
+left and right sets at the prescribed lengths. Every combination extends
+to a joint plan because the two sides choose independently. The recursion
+and the output bound \eqref{eq:size} give polynomial time.
+
+Uniform permutations can be drawn by selecting successive unused
+positions with unbiased random bits. For a choice among $a>1$ positions
+draw $\lceil\log_2 a\rceil$ bits, rejecting numbers at least $a$. The
+failure probability per attempt is at most $1/2$. Cap each selection at
+$n$ attempts and output the empty family on any timeout. There are
+polynomially many selections. Coupling with the uncapped process adds
+only $\exp(-\Omega(n))$ to the failure probability. This construction
+gives no efficient test that a particular random draw covers all signings.
+
+\head{Two small diagnostics.}
+At $d=4$ the only possible left split has lengths $3,1$ and the right
+split has lengths $1,3$. If either side stops at its root, the product
+is uniform on all four slots and the mean fixed count is one at each
+weight. If both split, \eqref{eq:tree} gives $W=16/3$. At weight one
+the mean is $10/9$, obtained by summing over slots $t$ the chance that
+$V(t)=U^{-1}(t)$. Complementation gives the same value at weight
+three and subtraction gives it at weight two. Both splits occur with
+probability $1/56$. Thus each nonconstant weight has mean $505/504$.
+
+For example, the two endpoint slots each contribute $1/3$ to the
+mean at weight one. At each of the two interior slots, the possible
+images of the two independent shuffles overlap in two out of three
+positions. The contribution there is $2/9$, giving
+$2/3+4/9=10/9$.
+
+The stagger also matters quantitatively. Split eight slots into two
+equal blocks on the left, then use the identical split on the right.
+The second split creates a second component. The mean total fixed count
+increases from $9$ to $25$, a multiplier of $25/9>9/4$. The bound in
+Lemma~\ref{lem:grid} cannot be applied one split at a time to aligned grids.
+
+\head{The gap in size.}
+For each $2\le j\le n-2$, the size-$j$ sets in any solution must
+contain, for every $d$-set $Y$, some $A$ with
+$\big||Y\cap A|-j/2\big|\le1/2<1$. Theorem 1.3 of the preprint
+of Alon, Kumar and Volk \cite{akv}, with $\tau=1$, forces $\Omega(n)$
+sets per such layer. Summing gives $\Omega(n^2)$ even without
+prescribing sides. Can one approach this scale while respecting nesting?
+
+\head{Further questions.} Can a deterministic polynomial-time algorithm choose the
+collections? A separate question is whether one can exploit additional
+algebraic constraints linking the coefficient matrices of different
+partitions. Corollary~\ref{cor:rank} rules out relying on their full
+ranks alone.
+
+\newpage
+\sect{Verification scope}\label{sec:verification}
+
+The Lean theorem \texttt{ChainFinal.balanced\_chains} proves the existence
+and size assertions of Theorem~\ref{thm:main}. It gives the explicit bound
+\[
+                   |\F|\le 20480\,n^{2+\log_2 56}.
+\]
+The inputs are a finite set and two disjoint subsets of the same positive
+size whose union is the whole set. A single family works for every signing
+with sum zero. The conclusion checks nesting, both endpoints, every prefix
+size, discrepancy at most one and the side of each insertion.
+
+\begin{itemize}
+\raggedright\setlength{\itemsep}{3pt}
+\item \texttt{ChainDraw.put} pairs one shared collection with two
+independent plans by assigning a separate permutation at every tip of
+every option copy to each plan. Unused choices are retained in the
+bijection.
+\item \texttt{ChainGrid.grids} constructs both clipped trees.
+\texttt{ChainScan.shape} identifies the overlap tree and
+\texttt{ChainScale.product} proves the bound in \eqref{eq:price}.
+\item \texttt{ChainAssembly.finite\_family} combines these results with
+the moment and covering arguments to give \eqref{eq:size}. The final
+step uses $2^h\le d$ and $(n+1)^2\le 4n^2$.
+\end{itemize}
+
+The success probability and running time of the randomized construction
+and the rank consequence in Corollary~\ref{cor:rank} are proved on paper.
+The supplement includes the Lean sources, a guide to the declarations,
+a kernel replay driver and separate finite checks.
+
+\head{Acknowledgment.}
+The author supplied the main mathematical ideas. AI assisted with proofs, literature review, writing and computational checks.
+
+\begingroup
+\small
+\renewcommand{\refname}{\texorpdfstring{\refnamefont{References}}{References}}
+\begin{thebibliography}{9}
+\raggedright\setlength{\itemsep}{4pt}
+\bibitem{akv}
+N.~Alon, M.~Kumar and B.~L.~Volk.
+Unbalancing sets and an almost quadratic lower bound for syntactically
+multilinear arithmetic circuits. \emph{Combinatorica} 40 (2020), 149--178.
+\doi{10.1007/s00493-019-4009-0}. See \href{https://arxiv.org/abs/1708.02037v3}{arXiv:1708.02037v3}.
+
+\bibitem{bz}
+M.~Beck and T.~Zaslavsky.
+A shorter, simpler, stronger proof of the Meshalkin--Hochberg--Hirsch bounds
+on componentwise antichains.
+\href{https://arxiv.org/abs/math/0112068v3}{arXiv:math/0112068v3}, 2003.
+
+\bibitem{flsy}
+T.~Bor\'em Fabris, N.~Limaye, S.~Srinivasan and A.~Yehudayoff.
+Multilinear algebraic branching programs and the min-partition rank method.
+In \emph{CCC 2026}, LIPIcs 383, article 22.
+\doi{10.4230/LIPIcs.CCC.2026.22}.
+
+\bibitem{kush}
+D.~Kush. An unconditional barrier for proving multilinear algebraic
+branching program lower bounds.
+\href{https://arxiv.org/abs/2604.00746v1}{arXiv:2604.00746v1}, withdrawn in
+\href{https://arxiv.org/abs/2604.00746v2}{v2}. See the
+\href{https://eccc.weizmann.ac.il/report/2026/043/revision/1/download/}{correction to Lemma 4.1},
+ECCC TR26-043, 11 May 2026.
+
+\bibitem{lubell}
+D.~Lubell. A short proof of Sperner's lemma.
+\emph{Journal of Combinatorial Theory} 1 (1966), 299.
+\doi{10.1016/S0021-9800(66)80035-2}.
+
+\bibitem{mr}
+C.~Moore and A.~Russell. Circuit partitions and \#P-complete products of
+inner products. \href{https://arxiv.org/abs/1001.2314v1}{arXiv:1001.2314v1}, 2010.
+
+\bibitem{raz}
+R.~Raz. Separation of multilinear circuit and formula size.
+\emph{Theory of Computing} 2 (2006), 121--135.
+\doi{10.4086/toc.2006.v002a006}.
+\end{thebibliography}
+\endgroup
+\end{document}

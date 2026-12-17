@@ -1,0 +1,26 @@
+cff-version: 1.2.0
+type: software
+message: If you use this work in research, publications or software, you must cite the accompanying
+  preprint and include its Zenodo DOI. https://doi.org/10.5281/zenodo.25281707
+title: Reproducibility materials for Polynomial-size families of balanced chains
+authors:
+- family-names: Ren
+  given-names: Jiachen
+  orcid: https://orcid.org/0009-0003-6606-5413
+  affiliation: Southwest Petroleum University, China
+version: v1.0.0
+date-released: '2026-12-17'
+repository-code: https://github.com/JiachenRen/balanced-chains
+url: https://doi.org/10.5281/zenodo.25281707
+preferred-citation:
+  type: article
+  title: Polynomial-size families of balanced chains
+  authors:
+  - family-names: Ren
+    given-names: Jiachen
+    orcid: https://orcid.org/0009-0003-6606-5413
+    affiliation: Southwest Petroleum University, China
+  journal: Zenodo (preprint)
+  doi: 10.5281/zenodo.25281707
+  url: https://doi.org/10.5281/zenodo.25281707
+  year: 2026
